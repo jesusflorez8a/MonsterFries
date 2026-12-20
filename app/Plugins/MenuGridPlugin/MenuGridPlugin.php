@@ -34,7 +34,7 @@ class MenuGridPlugin extends BasePlugin
 
     public function getVersion(): string
     {
-        return '1.1.0';
+        return '1.2.0';
     }
 
     public function registerEvents(): void
@@ -95,46 +95,105 @@ class MenuGridPlugin extends BasePlugin
     public function renderSummary(array $data = []): void
     {
         $categories = self::groupItems(model(Item::class)->get_all()->getResultArray(), fn (string $picture): ?string => null);
-        $choiceCategory = (string) $this->getSetting('choice_category', '');
         $triggers = json_decode((string) $this->getSetting('choice_triggers', '[]'), true);
-        $choice = self::splitChoice($categories, $choiceCategory, is_array($triggers) ? $triggers : []);
+        $choice = self::splitChoice($categories, (string) $this->getSetting('choice_category', ''), is_array($triggers) ? $triggers : []);
+        $buildItemIds = array_column($categories[(string) $this->getSetting('build_category', '')] ?? [], 'id');
+
+        $groups = self::groupCart($data['cart'] ?? [], array_column($choice['options'], 'id'), $choice['choiceItemIds'], $buildItemIds);
 
         echo $this->renderView('summary', [
-            'lines' => self::summarizeCart($data['cart'] ?? [], array_column($choice['options'], 'id'), $choice['choiceItemIds']),
+            'lines'      => self::summarizeCart($groups),
+            'cartGroups' => self::cartRowGroups($groups),
         ]);
     }
 
     /**
-     * Adds up the cart lines of the same item, so an order taken one line per unit still reads as
-     * "2 × CHORIMONSTER". An option line (e.g. the potato base) right after a dish that asks for
-     * one is counted under that dish, so each dish shows which options it was ordered with.
+     * Groups the cart lines that belong to one dish, in the order they were added:
+     * - an option line (e.g. the potato base) right after a dish that asks for one goes with that dish;
+     * - a line of the build category (e.g. a topping of "build your own") goes with the latest
+     *   build starter, a dish of that category that asks for an option, and each starter is numbered.
+     * Every other line is a group of its own.
      *
      * @param list<int> $optionItemIds
      * @param list<int> $choiceItemIds
+     * @param list<int> $buildItemIds
      *
-     * @return list<array{name: string, quantity: string, total: string, options: list<array{name: string, quantity: string, total: string}>}>
+     * @return list<array{items: list<array>, option: ?array, build: ?int}>
      */
-    public static function summarizeCart(array $cart, array $optionItemIds = [], array $choiceItemIds = []): array
+    public static function groupCart(array $cart, array $optionItemIds, array $choiceItemIds, array $buildItemIds = []): array
     {
         usort($cart, fn (array $a, array $b): int => (int) $a['line'] <=> (int) $b['line']);
 
-        $lines = [];
-        $previousDishKey = null;
+        $groups = [];
+        $awaitingOption = null;
+        $currentBuild = null;
+        $buildCount = 0;
         foreach ($cart as $item) {
             $itemId = (int) $item['item_id'];
-            $isOption = in_array($itemId, $optionItemIds, true);
+            $isBuild = in_array($itemId, $buildItemIds, true);
 
-            if ($isOption && $previousDishKey !== null) {
-                self::addToLine($lines[$previousDishKey]['options'][$itemId], $item);
-                $previousDishKey = null;
+            if ($awaitingOption !== null && in_array($itemId, $optionItemIds, true)) {
+                $groups[$awaitingOption]['items'][] = $item;
+                $groups[$awaitingOption]['option'] = $item;
+                $awaitingOption = null;
 
                 continue;
             }
 
-            $key = ($isOption ? 'option-' : 'item-') . $itemId;
-            self::addToLine($lines[$key], $item);
+            $awaitingOption = null;
+            if ($isBuild && $currentBuild !== null && !in_array($itemId, $choiceItemIds, true)) {
+                $groups[$currentBuild]['items'][] = $item;
+
+                continue;
+            }
+
+            $key = count($groups);
+            $groups[$key] = ['items' => [$item], 'option' => null, 'build' => null];
+            if (in_array($itemId, $choiceItemIds, true)) {
+                $awaitingOption = $key;
+                if ($isBuild) {
+                    $groups[$key]['build'] = ++$buildCount;
+                    $currentBuild = $key;
+                }
+            }
+        }
+
+        return $groups;
+    }
+
+    /**
+     * Adds up the groups of the same item, so an order taken one line per unit still reads as
+     * "2 × CHORIMONSTER", with the options each one was ordered with beneath it. Every build is
+     * listed on its own, with all of its lines beneath it.
+     *
+     * @param list<array{items: list<array>, option: ?array, build: ?int}> $groups
+     *
+     * @return list<array{name: string, quantity: string, total: string, build: ?int, options: list<array{name: string, quantity: string, total: string}>}>
+     */
+    public static function summarizeCart(array $groups): array
+    {
+        $lines = [];
+        foreach ($groups as $group) {
+            $head = $group['items'][0];
+
+            if ($group['build'] !== null) {
+                $key = 'build-' . $group['build'];
+                $lines[$key] = ['name' => (string) $head['name'], 'quantity' => '1', 'total' => '0', 'build' => $group['build'], 'options' => []];
+                foreach ($group['items'] as $item) {
+                    $lines[$key]['total'] = bcadd($lines[$key]['total'], (string) $item['discounted_total'], 2);
+                    self::addToLine($lines[$key]['options'][(int) $item['item_id']], $item);
+                }
+
+                continue;
+            }
+
+            $key = ($group['option'] === null && count($group['items']) === 1 ? 'item-' : 'dish-') . (int) $head['item_id'];
+            self::addToLine($lines[$key], $head);
+            $lines[$key]['build'] = null;
             $lines[$key]['options'] ??= [];
-            $previousDishKey = in_array($itemId, $choiceItemIds, true) ? $key : null;
+            foreach (array_slice($group['items'], 1) as $item) {
+                self::addToLine($lines[$key]['options'][(int) $item['item_id']], $item);
+            }
         }
 
         foreach ($lines as &$line) {
@@ -143,6 +202,42 @@ class MenuGridPlugin extends BasePlugin
         unset($line);
 
         return array_values($lines);
+    }
+
+    /**
+     * The register's cart rows of each dish that has more than one line, so they can be shown
+     * and deleted together.
+     *
+     * @param list<array{items: list<array>, option: ?array, build: ?int}> $groups
+     *
+     * @return list<array{head: int, option: ?int, optionName: string, members: list<int>, build: ?int}>
+     */
+    public static function cartRowGroups(array $groups): array
+    {
+        $rowGroups = [];
+        foreach ($groups as $group) {
+            if (count($group['items']) === 1 && $group['build'] === null) {
+                continue;
+            }
+
+            $optionLine = $group['option'] === null ? null : (int) $group['option']['line'];
+            $members = [];
+            foreach (array_slice($group['items'], 1) as $item) {
+                if ((int) $item['line'] !== $optionLine) {
+                    $members[] = (int) $item['line'];
+                }
+            }
+
+            $rowGroups[] = [
+                'head'       => (int) $group['items'][0]['line'],
+                'option'     => $optionLine,
+                'optionName' => $group['option'] === null ? '' : (string) $group['option']['name'],
+                'members'    => $members,
+                'build'      => $group['build'],
+            ];
+        }
+
+        return $rowGroups;
     }
 
     private static function addToLine(?array &$line, array $item): void

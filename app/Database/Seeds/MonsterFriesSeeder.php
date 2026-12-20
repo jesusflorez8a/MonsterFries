@@ -74,6 +74,9 @@ class MonsterFriesSeeder extends Seeder
     private const BASE_CATEGORY = 'Base';
     private const BASE_TRIGGERS = ['Salchipapas', 'Base de papa'];
 
+    // Toppings go with the latest "Base de papa", so two different builds stay apart in the order.
+    private const BUILD_CATEGORY = 'Ármala a tu gusto';
+
     // Food goes in one cart line per unit so a single dish is removed with one tap; OSPOS keeps
     // serialized items on separate lines. Drinks still add up on one line.
     private const ONE_LINE_PER_UNIT_CATEGORIES = ['Salchipapas', 'Base', 'Ármala a tu gusto'];
@@ -174,7 +177,8 @@ class MonsterFriesSeeder extends Seeder
         $pluginManager = service('pluginManager');
         if (!$pluginManager->enablePlugin(self::MENU_GRID_PLUGIN)
             || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'choice_category', self::BASE_CATEGORY)
-            || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'choice_triggers', json_encode(self::BASE_TRIGGERS, JSON_UNESCAPED_UNICODE))) {
+            || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'choice_triggers', json_encode(self::BASE_TRIGGERS, JSON_UNESCAPED_UNICODE))
+            || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'build_category', self::BUILD_CATEGORY)) {
             throw new RuntimeException('Could not set up the product grid plugin.');
         }
     }

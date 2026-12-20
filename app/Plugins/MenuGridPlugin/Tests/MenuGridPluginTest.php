@@ -98,7 +98,7 @@ class MenuGridPluginTest extends CIUnitTestCase
             3 => ['line' => 3, 'item_id' => 7, 'name' => 'Chili', 'quantity' => '1', 'discounted_total' => '32900'],
         ];
 
-        $lines = MenuGridPlugin::summarizeCart($cart);
+        $lines = MenuGridPlugin::summarizeCart(MenuGridPlugin::groupCart($cart, [], []));
 
         $this->assertSame(['Chili', 'Coca Cola'], array_column($lines, 'name'));
         $this->assertSame('2.000', $lines[0]['quantity']);
@@ -116,12 +116,48 @@ class MenuGridPluginTest extends CIUnitTestCase
             4 => ['line' => 4, 'item_id' => 50, 'name' => 'Criolla', 'quantity' => '1', 'discounted_total' => '0'],
         ];
 
-        $lines = MenuGridPlugin::summarizeCart($cart, [50, 51], [3]);
+        $lines = MenuGridPlugin::summarizeCart(MenuGridPlugin::groupCart($cart, [50, 51], [3]));
 
         $this->assertSame(['Chori', 'Coca Cola', 'Criolla'], array_column($lines, 'name'));
         $this->assertSame('2.000', $lines[0]['quantity']);
         $this->assertSame(['Criolla', 'Francesa'], array_column($lines[0]['options'], 'name'));
         $this->assertSame('1.000', $lines[0]['options'][0]['quantity']);
         $this->assertSame([], $lines[1]['options']);
+    }
+
+    public function testGroupCart_AcceptsToppingsUnderTheLatestBuild(): void
+    {
+        $cart = [];
+        foreach ([[20, 10000], [50, 0], [21, 5000], [9, 5000], [22, 3000], [20, 10000], [51, 0], [21, 5000]] as $index => [$itemId, $total]) {
+            $cart[] = ['line' => $index + 1, 'item_id' => $itemId, 'name' => 'Item ' . $itemId, 'quantity' => '1', 'discounted_total' => (string) $total];
+        }
+
+        $groups = MenuGridPlugin::groupCart($cart, [50, 51], [20], [20, 21, 22]);
+
+        $this->assertSame([1, null, 2], array_column($groups, 'build'));
+        $this->assertSame([1, 2, 3, 5], array_column($groups[0]['items'], 'line'));
+        $this->assertSame([6, 7, 8], array_column($groups[2]['items'], 'line'));
+
+        $rows = MenuGridPlugin::cartRowGroups($groups);
+        $this->assertSame(['head' => 1, 'option' => 2, 'optionName' => 'Item 50', 'members' => [3, 5], 'build' => 1], $rows[0]);
+        $this->assertCount(2, $rows);
+
+        $lines = MenuGridPlugin::summarizeCart($groups);
+        $this->assertSame([1, null, 2], array_column($lines, 'build'));
+        $this->assertSame('18000.00', $lines[0]['total']);
+        $this->assertSame(['Item 20', 'Item 50', 'Item 21', 'Item 22'], array_column($lines[0]['options'], 'name'));
+    }
+
+    public function testGroupCart_RejectsToppingsWithoutABuild(): void
+    {
+        $cart = [
+            ['line' => 1, 'item_id' => 21, 'name' => 'Tocineta', 'quantity' => '1', 'discounted_total' => '5000'],
+            ['line' => 2, 'item_id' => 50, 'name' => 'Criolla', 'quantity' => '1', 'discounted_total' => '0'],
+        ];
+
+        $groups = MenuGridPlugin::groupCart($cart, [50, 51], [20], [20, 21]);
+
+        $this->assertCount(2, $groups);
+        $this->assertSame([], MenuGridPlugin::cartRowGroups($groups));
     }
 }
