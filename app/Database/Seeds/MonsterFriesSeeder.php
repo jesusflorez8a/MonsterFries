@@ -79,6 +79,14 @@ class MonsterFriesSeeder extends Seeder
     private const BAR_CATEGORIES = ['Bebidas', 'Granizados', 'Sodas'];
     private const BUILD_STARTS = ['Base de papa'];
 
+    // Added when charging, never from the grid, never taxed, and credited to the waiter.
+    private const TIP_ITEM = 'Propina voluntaria';
+    private const TIP_CATEGORY = 'Propina';
+    private const TIP_PERCENT = '10';
+
+    // Payment types (by Sales language key) hidden at the register, or shown under a local name.
+    private const PAYMENT_TYPES = ['check' => null, 'due' => null, 'giftcard' => null, 'rewards' => null, 'wallet' => 'Nequi / Daviplata'];
+
     // Tapping a salchipapa or the build-your-own base asks for the potato base.
     private const BASE_CATEGORY = 'Base';
     private const BASE_TRIGGERS = ['Salchipapas', 'Base de papa'];
@@ -180,6 +188,7 @@ class MonsterFriesSeeder extends Seeder
         $locationId = $this->seedLocation($sede['name']);
         $this->seedSettings($sede);
         $this->seedMenu($locationId);
+        $this->seedTipItem($locationId);
         $this->seedPictures();
         $this->seedLineSplitting();
         $this->seedTables();
@@ -190,7 +199,8 @@ class MonsterFriesSeeder extends Seeder
             || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'choice_category', self::BASE_CATEGORY)
             || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'choice_triggers', json_encode(self::BASE_TRIGGERS, JSON_UNESCAPED_UNICODE))
             || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'build_category', self::BUILD_CATEGORY)
-            || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'show_open_orders', '0')) {
+            || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'show_open_orders', '0')
+            || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'hidden_categories', json_encode([self::TIP_CATEGORY], JSON_UNESCAPED_UNICODE))) {
             throw new RuntimeException('Could not set up the product grid plugin.');
         }
 
@@ -198,7 +208,11 @@ class MonsterFriesSeeder extends Seeder
             || !$pluginManager->setSetting(self::TABLE_SERVICE_PLUGIN, 'bar_categories', json_encode(self::BAR_CATEGORIES, JSON_UNESCAPED_UNICODE))
             || !$pluginManager->setSetting(self::TABLE_SERVICE_PLUGIN, 'option_category', self::BASE_CATEGORY)
             || !$pluginManager->setSetting(self::TABLE_SERVICE_PLUGIN, 'build_category', self::BUILD_CATEGORY)
-            || !$pluginManager->setSetting(self::TABLE_SERVICE_PLUGIN, 'build_starts', json_encode(self::BUILD_STARTS, JSON_UNESCAPED_UNICODE))) {
+            || !$pluginManager->setSetting(self::TABLE_SERVICE_PLUGIN, 'build_starts', json_encode(self::BUILD_STARTS, JSON_UNESCAPED_UNICODE))
+            || !$pluginManager->setSetting(self::TABLE_SERVICE_PLUGIN, 'tip_item', self::TIP_ITEM)
+            || !$pluginManager->setSetting(self::TABLE_SERVICE_PLUGIN, 'tip_category', self::TIP_CATEGORY)
+            || !$pluginManager->setSetting(self::TABLE_SERVICE_PLUGIN, 'tip_percent', self::TIP_PERCENT)
+            || !$pluginManager->setSetting(self::TABLE_SERVICE_PLUGIN, 'payment_types', json_encode(self::PAYMENT_TYPES, JSON_UNESCAPED_UNICODE))) {
             throw new RuntimeException('Could not set up the table map plugin.');
         }
         $this->seedPins($sede);
@@ -258,6 +272,37 @@ class MonsterFriesSeeder extends Seeder
         if (!model(Appconfig::class)->batch_save($settings)) {
             throw new RuntimeException('Could not save the store settings.');
         }
+    }
+
+    /**
+     * The voluntary tip, a priceless line the cashier sets when charging. It has no taxes.
+     */
+    private function seedTipItem(int $locationId): void
+    {
+        if ($this->db->table('items')->where('name', self::TIP_ITEM)->where('deleted', 0)->countAllResults() > 0) {
+            return;
+        }
+
+        $itemData = [
+            'name'                  => self::TIP_ITEM,
+            'category'              => self::TIP_CATEGORY,
+            'description'           => '',
+            'cost_price'            => '0.00',
+            'unit_price'            => '0.00',
+            'allow_alt_description' => 0,
+            'is_serialized'         => 0,
+            'stock_type'            => HAS_NO_STOCK,
+            'item_type'             => ITEM,
+        ];
+        if (!model(Item::class)->save_value($itemData)) {
+            throw new RuntimeException('Could not save the tip item.');
+        }
+
+        model(Item_quantity::class)->save_value(
+            ['item_id' => $itemData['item_id'], 'location_id' => $locationId, 'quantity' => 0],
+            $itemData['item_id'],
+            $locationId
+        );
     }
 
     private function seedMenu(int $locationId): void

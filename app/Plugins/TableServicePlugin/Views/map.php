@@ -6,9 +6,11 @@
  * @var bool $editing
  * @var string $serverNow
  * @var array{print: list<array>, pending: list<array>, done: list<array>, average: array{count: int, minutes: int}} $tickets
+ * @var list<array{name: string, amount: float, orders: int}> $tips
  */
 
 use App\Plugins\TableServicePlugin\TableServicePlugin;
+use Config\OSPOS;
 
 $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
 $texts = [
@@ -24,6 +26,10 @@ $texts = [
     'kitchen_minutes' => lang('TableServicePlugin.kitchen_minutes'),
     'last_name'       => lang('TableServicePlugin.last_name'),
     'minutes'         => lang('TableServicePlugin.minutes'),
+    'move_order'      => lang('TableServicePlugin.move_order'),
+    'move_to'         => lang('TableServicePlugin.move_to'),
+    'next'            => lang('TableServicePlugin.next'),
+    'no_tips'         => lang('TableServicePlugin.no_tips'),
     'new_order'       => lang('TableServicePlugin.new_order'),
     'new_pin_for'     => lang('TableServicePlugin.new_pin_for'),
     'no_pending'      => lang('TableServicePlugin.no_pending_tickets'),
@@ -44,6 +50,20 @@ $texts = [
     'who_now'         => lang('TableServicePlugin.who_now'),
     'who_takes'       => lang('TableServicePlugin.who_takes'),
     'save_failed'     => lang('TableServicePlugin.save_failed'),
+    'split_choose'    => lang('TableServicePlugin.split_choose'),
+    'split_order'     => lang('TableServicePlugin.split_order'),
+    'split_same'      => lang('TableServicePlugin.split_same_table'),
+    'split_to'        => lang('TableServicePlugin.split_to'),
+    'tips_orders'     => lang('TableServicePlugin.tips_orders'),
+    'tips_today'      => lang('TableServicePlugin.tips_today'),
+    'total'           => lang('TableServicePlugin.total'),
+    'who_authorizes'  => lang('TableServicePlugin.who_authorizes'),
+];
+$settings = config(OSPOS::class)->settings;
+$currency = [
+    'symbol'   => $settings['currency_symbol'] ?? '$',
+    'decimals' => (int) ($settings['currency_decimals'] ?? 0),
+    'locale'   => str_replace('_', '-', (string) ($settings['number_locale'] ?? 'en-US')),
 ];
 ?>
 <div id="table_service" class="ts-map<?= $editing ? ' ts-editing' : '' ?>">
@@ -58,6 +78,7 @@ $texts = [
                 <button type="button" class="btn btn-warning" data-ts-action="tickets">
                     <?= lang('TableServicePlugin.tickets') ?> <span class="ts-badge"><?= count($tickets['pending']) ?></span>
                 </button>
+                <button type="button" class="btn btn-default" data-ts-action="tips"><?= lang('TableServicePlugin.tips') ?></button>
                 <button type="button" class="btn btn-default" data-ts-action="edit"><?= lang('TableServicePlugin.edit_map') ?></button>
             <?php endif; ?>
         </div>
@@ -92,6 +113,9 @@ $texts = [
             <?php $order = $table['orders'][0] ?? null; ?>
             <button type="button" class="ts-table<?= $order === null ? '' : ' ts-busy' ?>" data-ts-table="<?= $table['id'] ?>" style="left: <?= (float) $table['x'] ?>%; top: <?= (float) $table['y'] ?>%;">
                 <span class="ts-table-name"><?= esc($table['name']) ?></span>
+                <?php if (count($table['orders']) > 1): ?>
+                    <span class="ts-badge ts-table-count"><?= count($table['orders']) ?></span>
+                <?php endif; ?>
                 <?php if ($order !== null): ?>
                     <span class="ts-table-waiter"><?= esc($order['waiter']) ?></span>
                     <span class="ts-table-time" data-ts-opened="<?= esc($order['openedAt'], 'attr') ?>"></span>
@@ -146,6 +170,15 @@ $texts = [
     .ts-ticket-actions .btn { flex: 1; padding: 10px; font-size: 16px; }
     .ts-section { margin: 14px 0 6px; font-weight: bold; }
     .ts-muted { color: #666; }
+    .ts-table-count { position: absolute; top: 4px; right: 6px; min-width: 22px; padding: 0 6px; font-size: 12px; }
+    .ts-split-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 4px; border-bottom: 1px solid #eee; }
+    .ts-split-row small { display: block; color: #666; }
+    .ts-split-row.ts-chosen { background: #fff4c2; }
+    .ts-stepper { display: flex; align-items: center; gap: 6px; }
+    .ts-stepper button { width: 40px; height: 40px; border: 2px solid #1f3d1a; border-radius: 10px; background: #fffaf0; font-size: 20px; font-weight: bold; }
+    .ts-stepper span { min-width: 34px; font-size: 18px; font-weight: bold; text-align: center; }
+    .ts-split-next { margin-top: 12px; }
+    .ts-tip-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #eee; font-size: 16px; }
     .ts-editing .ts-table { cursor: move; border-style: dashed; }
     .ts-dialog { position: fixed; inset: 0; z-index: 1060; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.55); }
     .ts-dialog[hidden] { display: none; }
@@ -172,6 +205,8 @@ $texts = [
         const allStaff = <?= json_encode($allStaff, $jsonFlags) ?>;
         const editing = <?= json_encode($editing) ?>;
         const tickets = <?= json_encode($tickets, $jsonFlags) ?>;
+        const tips = <?= json_encode($tips, $jsonFlags) ?>;
+        const currency = <?= json_encode($currency, $jsonFlags) ?>;
         const texts = <?= json_encode($texts, $jsonFlags) ?>;
         const urls = <?= json_encode([
             'base'  => site_url('plugins/table_service/'),
@@ -312,8 +347,10 @@ $texts = [
             window.location.href = urls.sales;
         }
 
+        // The map may be showing the answer to a form post (such as Suspend): reloading it would
+        // post the form again, so load the register afresh instead.
         function reload() {
-            window.location.reload();
+            window.location.href = urls.sales;
         }
 
         function openWithPin(person, data) {
@@ -363,12 +400,136 @@ $texts = [
             const items = [];
             table.orders.forEach(function (order) {
                 items.push({label: text('open_order') + ': ' + orderLabel(order), primary: true, onClick: function () { openOrder(order); }});
+                items.push({label: text('move_order'), onClick: function () { moveOrder(order, table); }});
+                items.push({label: text('split_order'), onClick: function () { splitOrder(order, table); }});
                 items.push({label: text('change_waiter'), onClick: function () { changeWaiter(order); }});
             });
             if (table.counter) {
                 items.push({label: text('new_order'), primary: table.orders.length === 0, onClick: function () { newOrder(table); }});
             }
             show(table.name, buttonList(items));
+        }
+
+        function money(amount) {
+            return currency.symbol + ' ' + new Intl.NumberFormat(currency.locale, {
+                minimumFractionDigits: currency.decimals,
+                maximumFractionDigits: currency.decimals,
+            }).format(amount);
+        }
+
+        function freeTargets(table) {
+            return tables.filter(function (candidate) {
+                return candidate.id !== table.id && (candidate.counter || candidate.orders.length === 0);
+            });
+        }
+
+        function chooseTable(title, options, onChosen) {
+            show(title, buttonList(options.map(function (option) {
+                return {label: option.name, primary: option.primary, onClick: function () { onChosen(option.id); }};
+            })));
+        }
+
+        // The order's waiter or a manager confirms with their PIN.
+        function authorize(order, onPin) {
+            const people = staff
+                .filter(function (person) { return person.id === order.waiterId || person.role !== 'waiter'; })
+                .map(function (person) { return Object.assign({highlight: person.id === order.waiterId}, person); })
+                .sort(function (a, b) { return b.highlight - a.highlight; });
+            chooseStaff(text('who_authorizes'), people, function (person) {
+                askPin(text('pin_for', {name: person.name}), function (pin) { return onPin(person, pin); });
+            });
+        }
+
+        function moveOrder(order, table) {
+            chooseTable(text('move_to'), freeTargets(table), function (targetId) {
+                authorize(order, function (person, pin) {
+                    return post('move', {employee_id: person.id, pin: pin, sale_id: order.saleId, table_id: targetId}).done(reload);
+                });
+            });
+        }
+
+        function splitOrder(order, table) {
+            $.get(urls.base + 'order/' + order.saleId).done(function (response) {
+                const parts = response.parts;
+                const chosen = parts.map(function () { return 0; });
+                const body = element('div');
+                const next = element('button', 'btn btn-success btn-block ts-split-next', texts.next);
+                next.type = 'button';
+
+                function refresh() {
+                    const some = chosen.some(function (quantity) { return quantity > 0; });
+                    const all = parts.every(function (part, index) { return chosen[index] >= part.quantity; });
+                    next.disabled = !some || all;
+                }
+
+                parts.forEach(function (part, index) {
+                    const row = element('div', 'ts-split-row');
+                    const label = element('div', '', (part.quantity > 1 ? part.quantity + ' × ' : '') + part.name);
+                    label.appendChild(element('small', '', [part.detail, part.note, money(part.price)].filter(Boolean).join(' · ')));
+                    const stepper = element('div', 'ts-stepper');
+                    const count = element('span', '', '0');
+                    // A drink line can be split by quantity; a dish moves with its potato and toppings.
+                    const step = part.lines.length === 1 ? 1 : part.quantity;
+                    const minus = element('button', '', '−');
+                    const plus = element('button', '', '+');
+                    [[minus, -step], [plus, step]].forEach(function (pair) {
+                        pair[0].type = 'button';
+                        pair[0].addEventListener('click', function () {
+                            chosen[index] = Math.min(part.quantity, Math.max(0, chosen[index] + pair[1]));
+                            count.textContent = String(chosen[index]);
+                            row.classList.toggle('ts-chosen', chosen[index] > 0);
+                            refresh();
+                        });
+                    });
+                    stepper.append(minus, count, plus);
+                    row.append(label, stepper);
+                    body.appendChild(row);
+                });
+
+                next.addEventListener('click', function () {
+                    const moves = [];
+                    parts.forEach(function (part, index) {
+                        if (chosen[index] === 0) {
+                            return;
+                        }
+                        if (part.lines.length === 1) {
+                            moves.push({line: part.lines[0].line, quantity: chosen[index]});
+                        } else {
+                            part.lines.forEach(function (line) { moves.push({line: line.line, quantity: line.quantity}); });
+                        }
+                    });
+                    const targets = [{id: 0, name: text('split_same', {table: table.name}), primary: true}].concat(freeTargets(table));
+                    chooseTable(text('split_to'), targets, function (targetId) {
+                        authorize(order, function (person, pin) {
+                            return post('split', {employee_id: person.id, pin: pin, sale_id: order.saleId, table_id: targetId, moves: JSON.stringify(moves)}).done(reload);
+                        });
+                    });
+                });
+
+                body.appendChild(next);
+                refresh();
+                show(text('split_choose'), body);
+            }).fail(reload);
+        }
+
+        function tipsPanel() {
+            const body = element('div');
+            if (tips.length === 0) {
+                body.appendChild(element('p', 'ts-muted', texts.no_tips));
+            }
+            let total = 0;
+            tips.forEach(function (tip) {
+                total += tip.amount;
+                const row = element('div', 'ts-tip-row');
+                row.append(element('span', '', tip.name + ' (' + text('tips_orders', {count: tip.orders}) + ')'), element('strong', '', money(tip.amount)));
+                body.appendChild(row);
+            });
+            if (tips.length > 1) {
+                const row = element('div', 'ts-tip-row');
+                row.append(element('strong', '', texts.total), element('strong', '', money(total)));
+                body.appendChild(row);
+            }
+            show(texts.tips_today, body);
         }
 
         function form(fields, submitLabel, onSubmit) {
@@ -529,6 +690,7 @@ $texts = [
 
         const actions = {
             tickets: ticketsPanel,
+            tips: tipsPanel,
             edit: function () {
                 chooseStaff(text('who_manages'), staff.filter(function (person) { return person.role !== 'waiter'; }), function (person) {
                     askPin(text('pin_for', {name: person.name}), function (pin) {

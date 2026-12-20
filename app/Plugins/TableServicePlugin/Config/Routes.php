@@ -21,3 +21,7 @@ $routes->post('plugins/table_service/addWaiter', $controller . '::postAddWaiter'
 $routes->post('plugins/table_service/setPin', $controller . '::postSetPin');
 $routes->get('plugins/table_service/ticket/(:num)', $controller . '::getTicket/$1');
 $routes->post('plugins/table_service/ticketDone', $controller . '::postTicketDone');
+$routes->get('plugins/table_service/order/(:num)', $controller . '::getOrder/$1');
+$routes->post('plugins/table_service/move', $controller . '::postMove');
+$routes->post('plugins/table_service/split', $controller . '::postSplit');
+$routes->post('plugins/table_service/tip', $controller . '::postTip');

@@ -38,6 +38,24 @@ class TableServiceTicketLine extends Model
     }
 
     /**
+     * Moves what was already sent for $units from one order to another (when a bill is split), so
+     * neither order sends them again nor takes them back. These rows belong to no printed ticket.
+     *
+     * @param list<array{key: string, station: string, name: string, detail: string, note: string, quantity: float}> $units
+     */
+    public function transferSent(int $fromSaleId, int $toSaleId, array $units): bool
+    {
+        foreach ($units as $unit) {
+            if (!$this->addLines(0, $fromSaleId, $unit['station'], [['quantity' => -$unit['quantity']] + $unit])
+                || !$this->addLines(0, $toSaleId, $unit['station'], [$unit])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * What earlier rounds of the order already sent, per unit.
      *
      * @return array<string, array{key: string, station: string, name: string, detail: string, note: string, quantity: float}>

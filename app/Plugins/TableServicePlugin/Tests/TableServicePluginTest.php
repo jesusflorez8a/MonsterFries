@@ -63,6 +63,40 @@ class TableServicePluginTest extends PluginTestCase
         $this->assertSame([], TableServicePlugin::ticketChanges($secondRound, $secondRound));
     }
 
+    public function testOrderParts_AcceptsEachDishWithItsLinesAndPrice(): void
+    {
+        $parts = TableServicePlugin::orderParts([
+            $this->line(1, 7, 'CHORI', 'Salchipapas', 1, '', 25900),
+            $this->line(2, 40, 'Papa criolla', 'Base'),
+            $this->line(3, 30, 'Coca', 'Bebidas', 2, '', 5000),
+            $this->line(4, 99, 'Propina voluntaria', 'Propina', 1, '', 4000),
+        ], self::TICKET_CONFIG + ['skipCategories' => ['Propina']]);
+
+        $this->assertSame([
+            ['CHORI', [1, 2], 25900.0],
+            ['Coca', [3], 10000.0],
+        ], array_map(fn (array $part): array => [$part['name'], array_column($part['lines'], 'line'), $part['price']], $parts));
+    }
+
+    public function testSentShare_AcceptsWhatWasAlreadySentOfTheMovedUnits(): void
+    {
+        $sent = TableServicePlugin::ticketUnits([
+            $this->line(1, 30, 'Coca', 'Bebidas', 2),
+        ], self::TICKET_CONFIG);
+        $moved = TableServicePlugin::ticketUnits([
+            $this->line(1, 30, 'Coca', 'Bebidas', 1),
+            $this->line(2, 8, 'COSTI', 'Salchipapas'),
+        ], self::TICKET_CONFIG);
+
+        $this->assertSame([['Coca', 1.0]], array_map(fn (array $unit): array => [$unit['name'], $unit['quantity']], TableServicePlugin::sentShare($moved, $sent)));
+    }
+
+    public function testSuggestedTip_AcceptsPercentRoundedToHundreds(): void
+    {
+        $this->assertSame(4000.0, TableServicePlugin::suggestedTip(39900, 10));
+        $this->assertSame(0.0, TableServicePlugin::suggestedTip(0, 10));
+    }
+
     public function testFormatQuantity_AcceptsWholeAndFractionalQuantities(): void
     {
         $this->assertSame('2', TableServicePlugin::formatQuantity(2.0));
@@ -97,8 +131,8 @@ class TableServicePluginTest extends PluginTestCase
         }
     }
 
-    private function line(int $line, int $itemId, string $name, string $category, float $quantity = 1, string $note = ''): array
+    private function line(int $line, int $itemId, string $name, string $category, float $quantity = 1, string $note = '', float $price = 0): array
     {
-        return ['line' => $line, 'item_id' => $itemId, 'name' => $name, 'category' => $category, 'quantity_purchased' => $quantity, 'description' => $note];
+        return ['line' => $line, 'item_id' => $itemId, 'name' => $name, 'category' => $category, 'quantity_purchased' => $quantity, 'description' => $note, 'item_unit_price' => $price];
     }
 }

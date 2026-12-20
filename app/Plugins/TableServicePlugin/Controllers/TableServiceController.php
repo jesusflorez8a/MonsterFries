@@ -6,6 +6,7 @@ use App\Controllers\Secure_Controller;
 use App\Libraries\Sale_lib;
 use App\Models\Dinner_table;
 use App\Models\Employee;
+use App\Models\Item;
 use App\Models\Sale;
 use App\Plugins\TableServicePlugin\Models\TableServiceLayout;
 use App\Plugins\TableServicePlugin\Models\TableServiceOrder;
@@ -18,7 +19,8 @@ use CodeIgniter\HTTP\ResponseInterface;
 
 /**
  * Opens tables from the map under the PIN of whoever takes them, lets a manager, after typing
- * their PIN, change the map and the staff PINs, and prints and clears kitchen and bar tickets.
+ * their PIN, change the map and the staff PINs, prints and clears kitchen and bar tickets, moves
+ * and splits suspended orders, and adds the voluntary tip when charging.
  */
 class TableServiceController extends Secure_Controller
 {
@@ -270,6 +272,201 @@ class TableServiceController extends Secure_Controller
     }
 
     /**
+     * The dishes and drinks of a suspended order, grouped as they are served, for choosing what
+     * goes to a separate bill.
+     */
+    public function getOrder(int $saleId): ResponseInterface
+    {
+        if ((int) $this->sale->getSaleStatus($saleId) !== SUSPENDED) {
+            return $this->fail(lang('TableServicePlugin.order_not_found'), 404);
+        }
+
+        $parts = [];
+        foreach (TableServicePlugin::orderParts($this->sale->get_sale_items_ordered($saleId)->getResultArray(), $this->plugin()->ticketConfig()) as $part) {
+            $parts[] = [
+                'name'     => $part['name'],
+                'detail'   => TableServicePlugin::partDetail($part),
+                'note'     => implode(' / ', $part['notes']),
+                'quantity' => $part['quantity'],
+                'price'    => $part['price'],
+                'lines'    => $part['lines'],
+            ];
+        }
+
+        return $this->response->setJSON(['success' => true, 'parts' => $parts]);
+    }
+
+    /**
+     * Moves a suspended order to another table, under the PIN of its waiter or a manager.
+     */
+    public function postMove(): ResponseInterface
+    {
+        $saleId = (int) $this->request->getPost('sale_id');
+        $targetId = (int) $this->request->getPost('table_id');
+
+        $refusal = $this->checkOrderAccess((int) $this->request->getPost('employee_id'), $saleId);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+
+        $currentId = (int) ($this->sale->find($saleId)['dinner_table_id'] ?? 0);
+        $refusal = $this->checkTargetTable($targetId, $currentId);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+
+        $db = $this->sale->db;
+        if (!$db->transBegin()) {
+            return $this->fail(lang('TableServicePlugin.save_failed'));
+        }
+
+        $saved = $this->sale->update($saleId, ['dinner_table_id' => $targetId])
+            && $this->occupyTables($currentId, $targetId, $saleId)
+            && model(TableServiceOrder::class)->recordOpened($saleId, $targetId, date('Y-m-d H:i:s'));
+
+        if (!$saved || !$db->transStatus() || !$db->transCommit()) {
+            $db->transRollback();
+
+            return $this->fail(lang('TableServicePlugin.save_failed'));
+        }
+
+        return $this->response->setJSON(['success' => true]);
+    }
+
+    /**
+     * Moves some dishes and drinks of a suspended order to a new order of the same waiter, on the
+     * same table or another one, so each can be charged on its own. What the kitchen and the bar
+     * already got for them moves too, so no ticket repeats or takes them back.
+     */
+    public function postSplit(): ResponseInterface
+    {
+        $saleId = (int) $this->request->getPost('sale_id');
+        $refusal = $this->checkOrderAccess((int) $this->request->getPost('employee_id'), $saleId);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        if (!empty($this->saleLib->get_cart())) {
+            return $this->fail(lang('TableServicePlugin.finish_current_order'));
+        }
+
+        $sale = $this->sale->find($saleId);
+        $currentId = (int) $sale['dinner_table_id'];
+        $targetId = (int) $this->request->getPost('table_id') ?: $currentId;
+        if ($targetId !== $currentId) {
+            $refusal = $this->checkTargetTable($targetId, $currentId);
+            if ($refusal !== null) {
+                return $refusal;
+            }
+        }
+
+        // Resuming a sale numbers its cart lines 1, 2, 3... in the order its rows are read.
+        $rows = $this->sale->get_sale_items_ordered($saleId)->getResultArray();
+        $cartLines = [];
+        foreach ($rows as $index => $row) {
+            $cartLines[(int) $row['line']] = $index + 1;
+        }
+
+        $moves = json_decode((string) $this->request->getPost('moves'), true);
+        $moveQuantities = [];
+        foreach (is_array($moves) ? $moves : [] as $move) {
+            $line = (int) ($move['line'] ?? 0);
+            $quantity = (float) ($move['quantity'] ?? 0);
+            if (!isset($cartLines[$line]) || $quantity <= 0) {
+                return $this->fail(lang('TableServicePlugin.order_not_found'));
+            }
+            $moveQuantities[$cartLines[$line]] = $quantity;
+        }
+
+        $this->saleLib->clear_all();
+        $this->saleLib->copy_entire_sale($saleId);
+        $kept = [];
+        $moved = [];
+        $movedRows = [];
+        foreach ($this->saleLib->get_cart() as $line => $item) {
+            $quantity = min($moveQuantities[$line] ?? 0.0, (float) $item['quantity']);
+            $rest = round((float) $item['quantity'] - $quantity, 3);
+            if ($quantity > 0) {
+                $moved[$line] = ['quantity' => $quantity] + $item;
+                $movedRows[] = ['quantity_purchased' => $quantity] + $rows[$line - 1];
+            }
+            if ($rest > 0) {
+                $kept[$line] = ['quantity' => $rest] + $item;
+            }
+        }
+        $this->saleLib->clear_all();
+
+        if (empty($moved) || empty($kept)) {
+            return $this->fail(lang('TableServicePlugin.split_needs_both'));
+        }
+
+        $lineModel = model(TableServiceTicketLine::class);
+        $movedSent = TableServicePlugin::sentShare(TableServicePlugin::ticketUnits($movedRows, $this->plugin()->ticketConfig()), $lineModel->sentUnits($saleId));
+        $openedAt = model(TableServiceOrder::class)->openedAt([$saleId])[$saleId] ?? date('Y-m-d H:i:s');
+
+        $db = $this->sale->db;
+        if (!$db->transBegin()) {
+            return $this->fail(lang('TableServicePlugin.save_failed'));
+        }
+
+        $keptId = $this->saveSuspended($saleId, $kept, $sale, $currentId);
+        $newId = $keptId === $saleId ? $this->saveSuspended(NEW_ENTRY, $moved, $sale, $targetId) : NEW_ENTRY;
+        $saved = $newId > 0
+            && $lineModel->transferSent($saleId, $newId, $movedSent)
+            && model(TableServiceOrder::class)->recordOpened($newId, $targetId, $openedAt);
+
+        if (!$saved || !$db->transStatus() || !$db->transCommit()) {
+            $db->transRollback();
+
+            return $this->fail(lang('TableServicePlugin.save_failed'));
+        }
+
+        return $this->response->setJSON(['success' => true]);
+    }
+
+    /**
+     * Sets the voluntary tip of the order being charged: the suggested percentage, an amount, or
+     * none. Only a manager charges, so only a manager sets it.
+     */
+    public function postTip(): ResponseInterface
+    {
+        $order = TableServicePlugin::activeOrder($this->saleLib);
+        if ($order === null || $order['role'] === TableServicePlugin::ROLE_WAITER) {
+            return $this->fail(lang('TableServicePlugin.manager_only'), 403);
+        }
+
+        $tip = $this->plugin()->tipSettings();
+        $tipItem = model(Item::class)->where('name', $tip['item'])->where('deleted', 0)->first();
+        if ($tipItem === null) {
+            return $this->fail(lang('TableServicePlugin.save_failed'));
+        }
+        $tipItemId = (int) (is_array($tipItem) ? $tipItem['item_id'] : $tipItem->item_id);
+
+        $subtotal = 0.0;
+        foreach ($this->saleLib->get_cart() as $line => $item) {
+            if ((int) $item['item_id'] === $tipItemId) {
+                $this->saleLib->delete_item($line);
+            } else {
+                $subtotal += (float) $item['quantity'] * (float) $item['price'];
+            }
+        }
+
+        $mode = (string) $this->request->getPost('mode');
+        $amount = match ($mode) {
+            'percent' => TableServicePlugin::suggestedTip($subtotal, $tip['percent']),
+            'amount'  => min($subtotal, (float) preg_replace('/\D/', '', (string) $this->request->getPost('amount'))),
+            default   => 0.0,
+        };
+
+        if ($amount > 0) {
+            $itemId = (string) $tipItemId;
+            $discount = '0';
+            $this->saleLib->add_item($itemId, (int) $this->saleLib->get_sale_location(), '1', $discount, 0, PRICE_MODE_STANDARD, null, null, number_format($amount, 2, '.', ''));
+        }
+
+        return $this->response->setJSON(['success' => true]);
+    }
+
+    /**
      * A ticket laid out for a narrow ticket printer; it prints itself when opened in the map's
      * print frame.
      */
@@ -326,6 +523,94 @@ class TableServiceController extends Secure_Controller
         $this->session->set('table_service_failed_pins', $failures);
 
         return $this->fail(lang('TableServicePlugin.wrong_pin'), 403);
+    }
+
+    /**
+     * Checks the posted PIN, that $saleId is still a suspended order, and that $employeeId is its
+     * waiter or a manager.
+     */
+    private function checkOrderAccess(int $employeeId, int $saleId): ?ResponseInterface
+    {
+        $refusal = $this->checkPin($employeeId);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+        if ((int) $this->sale->getSaleStatus($saleId) !== SUSPENDED) {
+            return $this->fail(lang('TableServicePlugin.order_not_found'));
+        }
+
+        $waiterId = (int) $this->sale->get_employee($saleId)->person_id;
+        if ($waiterId !== $employeeId && TableServicePlugin::roleOf($employeeId) === TableServicePlugin::ROLE_WAITER) {
+            return $this->fail(lang('TableServicePlugin.not_your_table'));
+        }
+
+        return null;
+    }
+
+    /**
+     * Checks that an order can go to $targetId: another table that exists and is free, or
+     * delivery or take-away, which take any number of orders.
+     */
+    private function checkTargetTable(int $targetId, int $currentId): ?ResponseInterface
+    {
+        if ($targetId === $currentId || !$this->dinnerTable->exists($targetId)) {
+            return $this->fail(lang('TableServicePlugin.order_not_found'));
+        }
+        if ($targetId > TableServicePlugin::LAST_COUNTER_TABLE && $this->dinnerTable->is_occupied($targetId)) {
+            return $this->fail(lang('TableServicePlugin.table_taken'));
+        }
+
+        return null;
+    }
+
+    /**
+     * After $saleId moved from $fromId to $toId: occupies the new table, and frees the old one
+     * unless another order is still open on it.
+     */
+    private function occupyTables(int $fromId, int $toId, int $saleId): bool
+    {
+        $stillUsed = false;
+        foreach ($this->sale->get_all_suspended(NEW_ENTRY) as $suspended) {
+            if ((int) $suspended['dinner_table_id'] === $fromId && (int) $suspended['sale_id'] !== $saleId) {
+                $stillUsed = true;
+            }
+        }
+
+        $released = $fromId <= TableServicePlugin::LAST_COUNTER_TABLE || $stillUsed || $this->dinnerTable->release($fromId);
+
+        return $released && ($toId <= TableServicePlugin::LAST_COUNTER_TABLE || $this->dinnerTable->occupy($toId));
+    }
+
+    /**
+     * Saves $items as a suspended order like the register's Suspend does, keeping the original
+     * order's waiter, customer and comment.
+     */
+    private function saveSuspended(int $saleId, array $items, array $sale, int $tableId): int
+    {
+        $status = (string) SUSPENDED;
+        $salesTaxes = [[], []];
+        $customerId = $sale['customer_id'] === null ? NEW_ENTRY : (int) $sale['customer_id'];
+
+        return $this->sale->save_value(
+            $saleId,
+            $status,
+            $items,
+            $customerId,
+            (int) $sale['employee_id'],
+            (string) $sale['comment'],
+            $sale['invoice_number'],
+            $sale['work_order_number'],
+            $sale['quote_number'],
+            (int) $sale['sale_type'],
+            [],
+            $tableId,
+            $salesTaxes
+        );
+    }
+
+    private function plugin(): TableServicePlugin
+    {
+        return service('pluginManager')->getPlugin('table_service');
     }
 
     private function editorUnlocked(): bool

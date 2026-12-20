@@ -13,6 +13,7 @@ use App\Plugins\TableServicePlugin\Models\TableServiceOrder;
 use App\Plugins\TableServicePlugin\Models\TableServicePin;
 use App\Plugins\TableServicePlugin\Models\TableServiceTicket;
 use App\Plugins\TableServicePlugin\Models\TableServiceTicketLine;
+use App\Plugins\TableServicePlugin\Models\TableServiceTip;
 use CodeIgniter\Events\Events;
 use Config\Database;
 use Throwable;
@@ -55,7 +56,7 @@ class TableServicePlugin extends BasePlugin
 
     public function getVersion(): string
     {
-        return '1.1.0';
+        return '1.2.0';
     }
 
     public function registerEvents(): void
@@ -73,7 +74,7 @@ class TableServicePlugin extends BasePlugin
     public function uninstall(): bool
     {
         $forge = Database::forge();
-        foreach (['table_service_pins', 'table_service_layout', 'table_service_orders', 'table_service_tickets', 'table_service_ticket_lines'] as $table) {
+        foreach (['table_service_pins', 'table_service_layout', 'table_service_orders', 'table_service_tickets', 'table_service_ticket_lines', 'table_service_tips'] as $table) {
             $forge->dropTable($table, true);
         }
         (new PluginMigrationModel())->setVersion($this->getPluginId(), 0);
@@ -145,6 +146,7 @@ class TableServicePlugin extends BasePlugin
     public function onSaleCompleted(int $saleId, int $saleType, array $pluginData = []): void
     {
         $this->sendTickets($saleId);
+        $this->recordTip($saleId);
         model(TableServiceOrder::class)->recordClosed($saleId);
         self::endOrder();
     }
@@ -204,9 +206,56 @@ class TableServicePlugin extends BasePlugin
     }
 
     /**
-     * @return array{barCategories: list<string>, optionCategory: string, buildCategory: string, buildStarts: list<string>}
+     * Credits the order's tip lines to its waiter. A failure here is logged and never stops the sale.
      */
-    private function ticketConfig(): array
+    private function recordTip(int $saleId): void
+    {
+        $category = $this->tipSettings()['category'];
+        if ($category === '') {
+            return;
+        }
+
+        try {
+            $amount = 0.0;
+            foreach (model(Sale::class)->get_sale_items_ordered($saleId)->getResultArray() as $line) {
+                if ((string) $line['category'] === $category) {
+                    $amount += (float) $line['quantity_purchased'] * (float) $line['item_unit_price'];
+                }
+            }
+
+            if ($amount > 0) {
+                $sale = model(Sale::class)->find($saleId) ?? [];
+                model(TableServiceTip::class)->record($saleId, (int) ($sale['employee_id'] ?? 0), $amount);
+            }
+        } catch (Throwable $exception) {
+            log_message('error', 'Table service could not record the tip of sale ' . $saleId . ': ' . $exception->getMessage());
+        }
+    }
+
+    /**
+     * @return array{item: string, category: string, percent: float}
+     */
+    public function tipSettings(): array
+    {
+        return [
+            'item'     => (string) $this->getSetting('tip_item', ''),
+            'category' => (string) $this->getSetting('tip_category', ''),
+            'percent'  => (float) $this->getSetting('tip_percent', '10'),
+        ];
+    }
+
+    /**
+     * A suggested tip: $percent of $subtotal, rounded to the nearest hundred pesos.
+     */
+    public static function suggestedTip(float $subtotal, float $percent): float
+    {
+        return max(0.0, round($subtotal * $percent / 100 / 100) * 100);
+    }
+
+    /**
+     * @return array{barCategories: list<string>, optionCategory: string, buildCategory: string, buildStarts: list<string>, skipCategories: list<string>}
+     */
+    public function ticketConfig(): array
     {
         $list = function (string $key): array {
             $value = json_decode((string) $this->getSetting($key, '[]'), true);
@@ -219,20 +268,22 @@ class TableServicePlugin extends BasePlugin
             'optionCategory' => (string) $this->getSetting('option_category', ''),
             'buildCategory'  => (string) $this->getSetting('build_category', ''),
             'buildStarts'    => $list('build_starts'),
+            'skipCategories' => array_values(array_filter([(string) $this->getSetting('tip_category', '')])),
         ];
     }
 
     /**
-     * Turns an order's lines into what a station prepares: a dish with the options picked for it
+     * Groups an order's lines into what is served together: a dish with the options picked for it
      * (such as its potato), a build-your-own dish with its base and toppings, or a drink. Lines are
-     * read in the order they were added, like the register shows them. Identical units add up.
+     * read in the order they were added, like the register shows them. Lines of a skipped category
+     * (such as the tip) belong to no part.
      *
-     * @param list<array{item_id: int|string, name: string, category: string|null, description: string|null, quantity_purchased: float|string, line: int|string}> $lines
-     * @param array{barCategories: list<string>, optionCategory: string, buildCategory: string, buildStarts: list<string>} $config
+     * @param list<array{item_id: int|string, name: string, category: string|null, description: string|null, quantity_purchased: float|string, line: int|string, item_unit_price?: float|string}> $lines
+     * @param array{barCategories: list<string>, optionCategory: string, buildCategory: string, buildStarts: list<string>, skipCategories?: list<string>} $config
      *
-     * @return array<string, array{key: string, station: string, name: string, detail: string, note: string, quantity: float}>
+     * @return list<array{build: bool, itemId: int, name: string, station: string, options: list<string>, toppings: list<string>, notes: list<string>, quantity: float, lines: list<array{line: int, quantity: float}>, price: float}>
      */
-    public static function ticketUnits(array $lines, array $config): array
+    public static function orderParts(array $lines, array $config): array
     {
         usort($lines, fn (array $a, array $b): int => (int) $a['line'] <=> (int) $b['line']);
 
@@ -244,12 +295,21 @@ class TableServicePlugin extends BasePlugin
             $name = (string) $line['name'];
             $category = (string) ($line['category'] ?? '');
             $note = trim((string) ($line['description'] ?? ''));
+            $quantity = (float) $line['quantity_purchased'];
+            $orderLine = ['line' => (int) $line['line'], 'quantity' => $quantity];
+            $price = $quantity * (float) ($line['item_unit_price'] ?? 0);
+
+            if (in_array($category, $config['skipCategories'] ?? [], true)) {
+                continue;
+            }
 
             if ($category === $config['optionCategory'] && $current !== null) {
                 $parts[$current]['options'][] = $name;
                 if ($note !== '') {
                     $parts[$current]['notes'][] = $note;
                 }
+                $parts[$current]['lines'][] = $orderLine;
+                $parts[$current]['price'] += $price;
 
                 continue;
             }
@@ -257,6 +317,8 @@ class TableServicePlugin extends BasePlugin
             $isBuildLine = $config['buildCategory'] !== '' && $category === $config['buildCategory'];
             if ($isBuildLine && !in_array($name, $config['buildStarts'], true) && $currentBuild !== null) {
                 $parts[$currentBuild]['toppings'][] = $note === '' ? $name : $name . ' (' . $note . ')';
+                $parts[$currentBuild]['lines'][] = $orderLine;
+                $parts[$currentBuild]['price'] += $price;
 
                 continue;
             }
@@ -270,7 +332,9 @@ class TableServicePlugin extends BasePlugin
                 'options'  => [],
                 'toppings' => [],
                 'notes'    => $note === '' ? [] : [$note],
-                'quantity' => (float) $line['quantity_purchased'],
+                'quantity' => $quantity,
+                'lines'    => [$orderLine],
+                'price'    => $price,
             ];
             $current = array_key_last($parts);
             if ($isBuild) {
@@ -278,13 +342,37 @@ class TableServicePlugin extends BasePlugin
             }
         }
 
+        return $parts;
+    }
+
+    /**
+     * A part's options and toppings as one line of text, such as "Papa criolla · Tocineta, Queso".
+     */
+    public static function partDetail(array $part): string
+    {
+        $detail = implode(' · ', $part['options']);
+        if (!empty($part['toppings'])) {
+            $detail .= ($detail === '' ? '' : ' · ') . implode(', ', $part['toppings']);
+        }
+
+        return $detail;
+    }
+
+    /**
+     * What each station prepares for an order: its parts, with identical ones added up.
+     *
+     * @param list<array> $lines
+     * @param array{barCategories: list<string>, optionCategory: string, buildCategory: string, buildStarts: list<string>, skipCategories?: list<string>} $config
+     *
+     * @return array<string, array{key: string, station: string, name: string, detail: string, note: string, quantity: float}>
+     */
+    public static function ticketUnits(array $lines, array $config): array
+    {
         $units = [];
-        foreach ($parts as $part) {
-            $options = $part['options'];
-            $toppings = $part['toppings'];
+        foreach (self::orderParts($lines, $config) as $part) {
             $note = implode(' / ', $part['notes']);
-            $sortedOptions = $options;
-            $sortedToppings = $toppings;
+            $sortedOptions = $part['options'];
+            $sortedToppings = $part['toppings'];
             sort($sortedOptions);
             sort($sortedToppings);
             $key = implode('|', [$part['build'] ? 'build' : 'item', $part['itemId'], implode(',', $sortedOptions), implode(',', $sortedToppings), $note]);
@@ -298,21 +386,38 @@ class TableServicePlugin extends BasePlugin
                 continue;
             }
 
-            $detail = implode(' · ', $options);
-            if (!empty($toppings)) {
-                $detail .= ($detail === '' ? '' : ' · ') . implode(', ', $toppings);
-            }
             $units[$key] = [
                 'key'      => $key,
                 'station'  => $part['station'],
                 'name'     => $part['name'],
-                'detail'   => $detail,
+                'detail'   => self::partDetail($part),
                 'note'     => $note,
                 'quantity' => $part['quantity'],
             ];
         }
 
         return $units;
+    }
+
+    /**
+     * Of $moved (units leaving an order), how much the order had already sent to a station.
+     *
+     * @param array<string, array{key: string, station: string, name: string, detail: string, note: string, quantity: float}> $moved
+     * @param array<string, array{key: string, station: string, name: string, detail: string, note: string, quantity: float}> $sent
+     *
+     * @return list<array{key: string, station: string, name: string, detail: string, note: string, quantity: float}>
+     */
+    public static function sentShare(array $moved, array $sent): array
+    {
+        $share = [];
+        foreach ($moved as $key => $unit) {
+            $quantity = round(min($unit['quantity'], $sent[$key]['quantity'] ?? 0.0), 3);
+            if ($quantity > 0.0) {
+                $share[] = ['quantity' => $quantity] + $unit;
+            }
+        }
+
+        return $share;
     }
 
     /**
@@ -364,11 +469,22 @@ class TableServicePlugin extends BasePlugin
         };
 
         if ($order !== null) {
+            $tip = $this->tipSettings();
+            $tipAmount = 0.0;
+            foreach ($data['cart'] ?? [] as $line) {
+                if ($tip['item'] !== '' && $line['name'] === $tip['item']) {
+                    $tipAmount += (float) $line['quantity'] * (float) $line['price'];
+                }
+            }
             echo $this->renderView('order', [
-                'tableName'   => $dinnerTable->get_name((string) $order['table']),
-                'waiterName'  => $nameOf($order['waiter']),
-                'role'        => $order['role'],
-                'cartIsEmpty' => $cartIsEmpty,
+                'tableName'    => $dinnerTable->get_name((string) $order['table']),
+                'waiterName'   => $nameOf($order['waiter']),
+                'role'         => $order['role'],
+                'cartIsEmpty'  => $cartIsEmpty,
+                'tipEnabled'   => $tip['item'] !== '' && $order['role'] !== self::ROLE_WAITER && !$cartIsEmpty,
+                'tipPercent'   => $tip['percent'],
+                'tipAmount'    => $tipAmount,
+                'paymentTypes' => json_decode((string) $this->getSetting('payment_types', '{}'), true) ?: [],
             ]);
 
             return;
@@ -405,6 +521,12 @@ class TableServicePlugin extends BasePlugin
                 $kitchenMinutes[] = $ticket['minutes'];
             }
         }
+
+        $tips = [];
+        foreach (model(TableServiceTip::class)->totalsSince($today) as $employeeId => $total) {
+            $tips[] = ['name' => $nameOf($employeeId), 'amount' => $total['amount'], 'orders' => $total['orders']];
+        }
+        usort($tips, fn (array $a, array $b): int => $b['amount'] <=> $a['amount']);
 
         $suspended = model(Sale::class)->get_all_suspended(NEW_ENTRY);
         $openedAt = model(TableServiceOrder::class)->openedAt(array_map('intval', array_column($suspended, 'sale_id')));
@@ -458,6 +580,7 @@ class TableServicePlugin extends BasePlugin
             'allStaff'  => $allStaff,
             'editing'   => $editing,
             'serverNow' => date('Y-m-d H:i:s'),
+            'tips'      => $tips,
             'tickets'   => [
                 'print'   => $printTickets,
                 'pending' => $pendingTickets,

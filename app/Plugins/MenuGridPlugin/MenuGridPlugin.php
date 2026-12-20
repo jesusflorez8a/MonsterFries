@@ -34,7 +34,7 @@ class MenuGridPlugin extends BasePlugin
 
     public function getVersion(): string
     {
-        return '1.3.0';
+        return '1.4.0';
     }
 
     public function registerEvents(): void
@@ -52,6 +52,9 @@ class MenuGridPlugin extends BasePlugin
     {
         $items = model(Item::class)->get_all()->getResultArray();
         $categories = self::groupItems($items, $this->pictureUrl(...));
+        // Categories added some other way (such as a tip) stay off the grid.
+        $hidden = json_decode((string) $this->getSetting('hidden_categories', '[]'), true);
+        $categories = array_diff_key($categories, array_flip(is_array($hidden) ? array_map('strval', $hidden) : []));
 
         $triggers = json_decode((string) $this->getSetting('choice_triggers', '[]'), true);
         $choice = self::splitChoice($categories, (string) $this->getSetting('choice_category', ''), is_array($triggers) ? $triggers : []);
