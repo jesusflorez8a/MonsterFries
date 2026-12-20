@@ -8,5 +8,6 @@ return [
     'choose_option' => '',
     'description'   => '',
     'name'          => '',
+    'open_orders'   => '',
     'summary'       => '',
 ];

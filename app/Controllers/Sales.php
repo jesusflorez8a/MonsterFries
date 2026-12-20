@@ -773,12 +773,7 @@ class Sales extends Secure_Controller
         $data['transaction_date'] = to_date($time);
         $data['show_stock_locations'] = $this->stock_location->showLocations('sales');
         $data['comments'] = $this->sale_lib->get_comment();
-        $employeeId = $this->employee->get_logged_in_employee_info()->person_id;
-
-        // A resumed suspended order stays credited to the employee who took it, not to whoever charges it.
-        if ($saleId > 0 && (int) $this->sale->getSaleStatus($saleId) === SUSPENDED) {
-            $employeeId = (int) $this->sale->get_employee($saleId)->person_id;
-        }
+        $employeeId = $this->orderEmployeeId($saleId, (int) $this->employee->get_logged_in_employee_info()->person_id);
 
         $employeeInfo = $this->employee->getInfo($employeeId);
         $data['employee'] = $employeeInfo->first_name . ' ' . mb_substr($employeeInfo->last_name, 0, 1);
@@ -1761,6 +1756,19 @@ class Sales extends Secure_Controller
     }
 
     /**
+     * A resumed suspended order stays credited to the employee who took it, not to whoever
+     * charges or suspends it again.
+     */
+    private function orderEmployeeId(int $saleId, int $loggedInEmployeeId): int
+    {
+        if ($saleId > 0 && (int) $this->sale->getSaleStatus($saleId) === SUSPENDED) {
+            return (int) $this->sale->get_employee($saleId)->person_id;
+        }
+
+        return $loggedInEmployeeId;
+    }
+
+    /**
      * Suspend the current sale.
      * If the current sale is already suspended then update the existing suspended sale otherwise create
      * it as a new suspended sale. Used in app/Views/sales/register.php
@@ -1773,7 +1781,7 @@ class Sales extends Secure_Controller
         $dinner_table = $this->sale_lib->get_dinner_table();
         $cart = $this->sale_lib->get_cart();
         $payments = $this->sale_lib->getPayments();
-        $employeeId = $this->employee->get_logged_in_employee_info()->person_id;
+        $employeeId = $this->orderEmployeeId($saleId, (int) $this->employee->get_logged_in_employee_info()->person_id);
         $customer_id = $this->sale_lib->get_customer();
         $invoice_number = $this->sale_lib->get_invoice_number();
         $work_order_number = $this->sale_lib->get_work_order_number();
@@ -1827,16 +1835,19 @@ class Sales extends Secure_Controller
      */
     public function postUnsuspend(): ResponseInterface|string
     {
-        $personId = $this->session->get('person_id');
+        $personId = (int) $this->session->get('person_id');
+        $saleId = (int) $this->request->getPost('suspended_sale_id', FILTER_SANITIZE_NUMBER_INT);
+        $isSuspended = $saleId > 0 && (int) $this->sale->getSaleStatus($saleId) === SUSPENDED;
 
-        if (!$this->employee->has_grant('reports_sales', $personId)) {
+        // Employees without access to sales reports may still reopen the orders they took themselves.
+        $ownsSale = $isSuspended && (int) $this->sale->get_employee($saleId)->person_id === $personId;
+
+        if (!$ownsSale && !$this->employee->has_grant('reports_sales', $personId)) {
             return $this->response->setStatusCode(403)
                 ->setJSON(['success' => false, 'message' => lang('Sales.not_authorized')]);
         }
 
-        $saleId = $this->request->getPost('suspended_sale_id', FILTER_SANITIZE_NUMBER_INT);
-
-        if ($saleId > 0 && $this->sale->getSaleStatus($saleId) == SUSPENDED) {
+        if ($isSuspended) {
             $this->sale_lib->clear_all();
             $this->sale_lib->copy_entire_sale($saleId);
         }

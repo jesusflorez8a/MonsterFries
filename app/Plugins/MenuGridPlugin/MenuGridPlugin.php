@@ -3,7 +3,10 @@
 namespace App\Plugins\MenuGridPlugin;
 
 use App\Libraries\Plugins\BasePlugin;
+use App\Models\Dinner_table;
+use App\Models\Employee;
 use App\Models\Item;
+use App\Models\Sale;
 use CodeIgniter\Events\Events;
 
 /**
@@ -53,7 +56,40 @@ class MenuGridPlugin extends BasePlugin
         $triggers = json_decode((string) $this->getSetting('choice_triggers', '[]'), true);
         $choice = self::splitChoice($categories, (string) $this->getSetting('choice_category', ''), is_array($triggers) ? $triggers : []);
 
+        $choice['openOrders'] = empty($data['cart']) ? $this->openOrders() : [];
+
         echo $this->renderView('picker', $choice);
+    }
+
+    /**
+     * Suspended orders the logged-in employee may reopen: all of them for those who see sales
+     * reports, otherwise only the ones they took. Shown only while the cart is empty, so reopening
+     * a table never drops an order being taken.
+     *
+     * @return list<array{saleId: int, table: string, employee: string}>
+     */
+    private function openOrders(): array
+    {
+        $employee = model(Employee::class);
+        $personId = (int) session('person_id');
+        $seesAll = $employee->has_grant('reports_sales', $personId);
+        $dinnerTable = model(Dinner_table::class);
+
+        $orders = [];
+        foreach (model(Sale::class)->get_all_suspended(NEW_ENTRY) as $sale) {
+            if (!$seesAll && (int) $sale['employee_id'] !== $personId) {
+                continue;
+            }
+
+            $info = $employee->getInfo((int) $sale['employee_id']);
+            $orders[] = [
+                'saleId'   => (int) $sale['sale_id'],
+                'table'    => $sale['dinner_table_id'] === null ? '' : $dinnerTable->get_name((string) $sale['dinner_table_id']),
+                'employee' => trim($info->first_name . ' ' . $info->last_name),
+            ];
+        }
+
+        return $orders;
     }
 
     public function renderSummary(array $data = []): void

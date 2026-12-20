@@ -3,10 +3,28 @@
  * @var array<string, list<array{id: int, name: string, price: string, picture: ?string}>> $categories
  * @var list<array{id: int, name: string, price: string, picture: ?string}> $options
  * @var list<int> $choiceItemIds
+ * @var list<array{saleId: int, table: string, employee: string}> $openOrders
  */
 ?>
 <?php if (!empty($categories)): ?>
 <div id="menu_grid" class="menu-grid panel panel-default">
+    <?php if (!empty($openOrders)): ?>
+        <div class="menu-grid-open">
+            <h4 class="menu-grid-heading"><?= lang('MenuGridPlugin.open_orders') ?></h4>
+            <div class="menu-grid-open-list">
+                <?php foreach ($openOrders as $order): ?>
+                    <?= form_open('sales/unsuspend', ['class' => 'menu-grid-open-form']) ?>
+                        <?= form_hidden('suspended_sale_id', (string) $order['saleId']) ?>
+                        <button type="submit" class="menu-grid-open-order">
+                            <span class="menu-grid-name"><?= esc($order['table'] !== '' ? $order['table'] : '#' . $order['saleId']) ?></span>
+                            <span class="menu-grid-price"><?= esc(html_entity_decode($order['employee'], ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?></span>
+                        </button>
+                    <?= form_close() ?>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    <?php endif; ?>
+
     <div class="menu-grid-tabs" role="tablist">
         <button type="button" class="menu-grid-tab active" data-category=""><?= lang('MenuGridPlugin.all') ?></button>
         <?php foreach (array_keys($categories) as $index => $category): ?>
@@ -70,6 +88,10 @@
     .menu-grid-tile.no-picture .menu-grid-name { margin-top: 0; font-size: 15px; }
     .menu-grid-name { margin-top: 6px; font-size: 12px; font-weight: bold; line-height: 1.2; }
     .menu-grid-price { font-size: 12px; }
+    .menu-grid-open { margin-bottom: 8px; }
+    .menu-grid-open-list { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; -webkit-overflow-scrolling: touch; }
+    .menu-grid-open-form { flex: 0 0 auto; margin: 0; }
+    .menu-grid-open-order { display: flex; flex-direction: column; align-items: center; min-width: 110px; padding: 8px 12px; border: 2px solid #f2631d; border-radius: 12px; background: #fff4ec; touch-action: manipulation; }
     .menu-grid-choice { position: fixed; inset: 0; z-index: 1050; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.55); }
     .menu-grid-choice[hidden] { display: none; }
     .menu-grid-choice-box { width: 100%; max-width: 420px; padding: 16px; border-radius: 16px; background: #fff; }

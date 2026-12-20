@@ -8,5 +8,6 @@ return [
     'choose_option' => 'Choose an option',
     'description'   => 'Shows the products as tappable tiles with pictures in the sales register.',
     'name'          => 'Product grid',
+    'open_orders'   => 'Open orders',
     'summary'       => 'Order summary',
 ];

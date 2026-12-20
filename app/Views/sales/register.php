@@ -139,7 +139,7 @@ helper('url');
         </div>
     <?= form_close() ?>
 
-    <?= pluginContent('sales_register_item_picker') ?>
+    <?= pluginContent('sales_register_item_picker', ['cart' => $cart]) ?>
 
 
     <!-- Sale Items List -->
