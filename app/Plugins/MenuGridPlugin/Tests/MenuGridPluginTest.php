@@ -61,4 +61,47 @@ class MenuGridPluginTest extends CIUnitTestCase
         $this->assertNull($grouped['Bebidas'][0]['picture']);
         $this->assertSame(1, $grouped['Salchipapas'][0]['id']);
     }
+
+    public function testSplitChoice_AcceptsTriggersByCategoryAndName(): void
+    {
+        $grouped = MenuGridPlugin::groupItems([
+            $this->item(1, 'Chili', 'Salchipapas'),
+            $this->item(2, 'Base de papa', 'Ármala'),
+            $this->item(3, 'Salchicha', 'Ármala'),
+            $this->item(4, 'Criolla', 'Base'),
+            $this->item(5, 'Francesa', 'Base'),
+        ], fn (string $picture): ?string => null);
+
+        $choice = MenuGridPlugin::splitChoice($grouped, 'Base', ['Salchipapas', 'Base de papa']);
+
+        $this->assertSame(['Salchipapas', 'Ármala'], array_keys($choice['categories']));
+        $this->assertSame(['Criolla', 'Francesa'], array_column($choice['options'], 'name'));
+        $this->assertSame([1, 2], $choice['choiceItemIds']);
+    }
+
+    public function testSplitChoice_RejectsMissingChoiceCategory(): void
+    {
+        $grouped = MenuGridPlugin::groupItems([$this->item(1, 'Chili', 'Salchipapas')], fn (string $picture): ?string => null);
+
+        $choice = MenuGridPlugin::splitChoice($grouped, 'Base', ['Salchipapas']);
+
+        $this->assertSame($grouped, $choice['categories']);
+        $this->assertSame([], $choice['options']);
+        $this->assertSame([], $choice['choiceItemIds']);
+    }
+
+    public function testSummarizeCart_AcceptsSeparateLinesOfTheSameItem(): void
+    {
+        $cart = [
+            1 => ['item_id' => 7, 'name' => 'Chili', 'quantity' => '1', 'discounted_total' => '32900'],
+            2 => ['item_id' => 9, 'name' => 'Coca Cola', 'quantity' => '2', 'discounted_total' => '10000'],
+            3 => ['item_id' => 7, 'name' => 'Chili', 'quantity' => '1', 'discounted_total' => '32900'],
+        ];
+
+        $lines = MenuGridPlugin::summarizeCart($cart);
+
+        $this->assertSame(['Chili', 'Coca Cola'], array_column($lines, 'name'));
+        $this->assertSame('2.000', $lines[0]['quantity']);
+        $this->assertSame('65800.00', $lines[0]['total']);
+    }
 }

@@ -31,12 +31,13 @@ class MenuGridPlugin extends BasePlugin
 
     public function getVersion(): string
     {
-        return '1.0.0';
+        return '1.1.0';
     }
 
     public function registerEvents(): void
     {
         Events::on('view:sales_register_item_picker', $this->renderPicker(...));
+        Events::on('view:sales_register_summary', $this->renderSummary(...));
     }
 
     public function getConfigView(): ?string
@@ -47,8 +48,67 @@ class MenuGridPlugin extends BasePlugin
     public function renderPicker(array $data = []): void
     {
         $items = model(Item::class)->get_all()->getResultArray();
+        $categories = self::groupItems($items, $this->pictureUrl(...));
 
-        echo $this->renderView('picker', ['categories' => self::groupItems($items, $this->pictureUrl(...))]);
+        $triggers = json_decode((string) $this->getSetting('choice_triggers', '[]'), true);
+        $choice = self::splitChoice($categories, (string) $this->getSetting('choice_category', ''), is_array($triggers) ? $triggers : []);
+
+        echo $this->renderView('picker', $choice);
+    }
+
+    public function renderSummary(array $data = []): void
+    {
+        echo $this->renderView('summary', ['lines' => self::summarizeCart($data['cart'] ?? [])]);
+    }
+
+    /**
+     * Adds up the cart lines of the same item, so an order taken one line per unit still reads as
+     * "2 × CHILIMONSTER" next to the totals.
+     *
+     * @return list<array{name: string, quantity: string, total: string}>
+     */
+    public static function summarizeCart(array $cart): array
+    {
+        $lines = [];
+        foreach ($cart as $item) {
+            $key = (string) $item['item_id'];
+            $lines[$key] ??= ['name' => (string) $item['name'], 'quantity' => '0', 'total' => '0'];
+            $lines[$key]['quantity'] = bcadd($lines[$key]['quantity'], (string) $item['quantity'], 3);
+            $lines[$key]['total'] = bcadd($lines[$key]['total'], (string) $item['discounted_total'], 2);
+        }
+
+        return array_values($lines);
+    }
+
+    /**
+     * Moves the items of the choice category out of the grid: they are offered as options in a
+     * prompt when a trigger item is tapped (an item whose category or name is in $triggers), so a
+     * required pick such as a side or base is never forgotten.
+     *
+     * @param array<string, list<array{id: int, name: string, price: string, picture: ?string}>> $categories
+     * @param list<string>                                                                       $triggers
+     *
+     * @return array{categories: array<string, list<array{id: int, name: string, price: string, picture: ?string}>>, options: list<array{id: int, name: string, price: string, picture: ?string}>, choiceItemIds: list<int>}
+     */
+    public static function splitChoice(array $categories, string $choiceCategory, array $triggers): array
+    {
+        $options = $categories[$choiceCategory] ?? [];
+        if ($options === [] || $triggers === []) {
+            return ['categories' => $categories, 'options' => [], 'choiceItemIds' => []];
+        }
+
+        unset($categories[$choiceCategory]);
+
+        $choiceItemIds = [];
+        foreach ($categories as $category => $items) {
+            foreach ($items as $item) {
+                if (in_array($category, $triggers, true) || in_array($item['name'], $triggers, true)) {
+                    $choiceItemIds[] = $item['id'];
+                }
+            }
+        }
+
+        return ['categories' => $categories, 'options' => $options, 'choiceItemIds' => $choiceItemIds];
     }
 
     /**

@@ -58,6 +58,7 @@ class MonsterFriesSeeder extends Seeder
         'timeformat'          => 'h:i A',
         'tax_included'        => '1',
         'receipt_show_description' => '0',
+        'receipt_show_serialnumber' => '0',
         'theme'               => 'flatly',
     ];
 
@@ -68,6 +69,14 @@ class MonsterFriesSeeder extends Seeder
 
     // Tappable product tiles in the sales register, so waiters pick items without searching.
     private const MENU_GRID_PLUGIN = 'menu_grid';
+
+    // Tapping a salchipapa or the build-your-own base asks for the potato base.
+    private const BASE_CATEGORY = 'Base';
+    private const BASE_TRIGGERS = ['Salchipapas', 'Base de papa'];
+
+    // Food goes in one cart line per unit so a single dish is removed with one tap; OSPOS keeps
+    // serialized items on separate lines. Drinks still add up on one line.
+    private const ONE_LINE_PER_UNIT_CATEGORIES = ['Salchipapas', 'Base', 'Ármala a tu gusto'];
 
     // Dish photos bundled with the image, named after the item (e.g. combo-monstrico.jpg).
     private const PICTURES_SOURCE = 'images/monsterfries/menu/';
@@ -158,11 +167,15 @@ class MonsterFriesSeeder extends Seeder
         $this->seedSettings($sede);
         $this->seedMenu($locationId);
         $this->seedPictures();
+        $this->seedLineSplitting();
         $this->seedTables();
         $this->seedEmployees($sede);
 
-        if (!service('pluginManager')->enablePlugin(self::MENU_GRID_PLUGIN)) {
-            throw new RuntimeException('Could not enable the product grid plugin.');
+        $pluginManager = service('pluginManager');
+        if (!$pluginManager->enablePlugin(self::MENU_GRID_PLUGIN)
+            || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'choice_category', self::BASE_CATEGORY)
+            || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'choice_triggers', json_encode(self::BASE_TRIGGERS, JSON_UNESCAPED_UNICODE))) {
+            throw new RuntimeException('Could not set up the product grid plugin.');
         }
     }
 
@@ -269,6 +282,25 @@ class MonsterFriesSeeder extends Seeder
             $itemData = ['pic_filename' => $filename];
             if (!$item->save_value($itemData, (int) $row['item_id'])) {
                 throw new RuntimeException("Could not set the picture of {$row['name']}.");
+            }
+        }
+    }
+
+    private function seedLineSplitting(): void
+    {
+        $item = model(Item::class);
+        $rows = $this->db->table('items')
+            ->select('item_id')
+            ->where('deleted', 0)
+            ->where('is_serialized', 0)
+            ->whereIn('category', self::ONE_LINE_PER_UNIT_CATEGORIES)
+            ->get()
+            ->getResultArray();
+
+        foreach ($rows as $row) {
+            $itemData = ['is_serialized' => 1];
+            if (!$item->save_value($itemData, (int) $row['item_id'])) {
+                throw new RuntimeException("Could not split the cart lines of item {$row['item_id']}.");
             }
         }
     }

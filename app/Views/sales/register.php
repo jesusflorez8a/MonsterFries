@@ -374,6 +374,8 @@ helper('url');
             <?php } ?>
         <?= form_close() ?>
 
+        <?= pluginContent('sales_register_summary', ['cart' => $cart]) ?>
+
         <table class="sales_table_100" id="sale_totals">
             <tr>
                 <th style="width: 55%;"><?= lang(ucfirst($controller_name) . '.quantity_of_items', [$item_count]) ?></th>

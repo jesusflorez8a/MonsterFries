@@ -1,6 +1,8 @@
 <?php
 /**
  * @var array<string, list<array{id: int, name: string, price: string, picture: ?string}>> $categories
+ * @var list<array{id: int, name: string, price: string, picture: ?string}> $options
+ * @var list<int> $choiceItemIds
  */
 ?>
 <?php if (!empty($categories)): ?>
@@ -18,7 +20,7 @@
                 <h4 class="menu-grid-heading"><?= esc(array_keys($categories)[$index]) ?></h4>
                 <div class="menu-grid-tiles">
                     <?php foreach ($items as $item): ?>
-                        <button type="button" class="menu-grid-tile<?= $item['picture'] === null ? ' no-picture' : '' ?>" data-item-id="<?= $item['id'] ?>" title="<?= esc($item['name'], 'attr') ?>">
+                        <button type="button" class="menu-grid-tile<?= $item['picture'] === null ? ' no-picture' : '' ?>" data-item-id="<?= $item['id'] ?>"<?= in_array($item['id'], $choiceItemIds, true) ? ' data-choice="1"' : '' ?> title="<?= esc($item['name'], 'attr') ?>">
                             <?php if ($item['picture'] !== null): ?>
                                 <img src="<?= esc($item['picture'], 'attr') ?>" alt="" loading="lazy">
                             <?php endif; ?>
@@ -30,6 +32,27 @@
             </section>
         <?php endforeach; ?>
     </div>
+
+    <?php if (!empty($options)): ?>
+        <div class="menu-grid-choice" hidden>
+            <div class="menu-grid-choice-box" role="dialog" aria-modal="true" aria-labelledby="menu_grid_choice_title">
+                <h4 id="menu_grid_choice_title" class="menu-grid-heading"><?= lang('MenuGridPlugin.choose_option') ?></h4>
+                <p class="menu-grid-choice-item"></p>
+                <div class="menu-grid-tiles">
+                    <?php foreach ($options as $option): ?>
+                        <button type="button" class="menu-grid-tile menu-grid-option<?= $option['picture'] === null ? ' no-picture' : '' ?>" data-item-id="<?= $option['id'] ?>">
+                            <?php if ($option['picture'] !== null): ?>
+                                <img src="<?= esc($option['picture'], 'attr') ?>" alt="" loading="lazy">
+                            <?php endif; ?>
+                            <span class="menu-grid-name"><?= esc($option['name']) ?></span>
+                            <span class="menu-grid-price"><?= to_currency($option['price']) ?></span>
+                        </button>
+                    <?php endforeach; ?>
+                </div>
+                <button type="button" class="btn btn-default btn-block menu-grid-choice-cancel"><?= lang('MenuGridPlugin.cancel') ?></button>
+            </div>
+        </div>
+    <?php endif; ?>
 </div>
 
 <style>
@@ -47,6 +70,11 @@
     .menu-grid-tile.no-picture .menu-grid-name { margin-top: 0; font-size: 15px; }
     .menu-grid-name { margin-top: 6px; font-size: 12px; font-weight: bold; line-height: 1.2; }
     .menu-grid-price { font-size: 12px; }
+    .menu-grid-choice { position: fixed; inset: 0; z-index: 1050; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.55); }
+    .menu-grid-choice[hidden] { display: none; }
+    .menu-grid-choice-box { width: 100%; max-width: 420px; padding: 16px; border-radius: 16px; background: #fff; }
+    .menu-grid-choice-box .menu-grid-tiles { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-bottom: 12px; }
+    .menu-grid-choice-item { margin: 0 4px 10px; font-size: 16px; font-weight: bold; }
 </style>
 
 <script>
@@ -74,17 +102,39 @@
         // Adding an item reloads the register, so keep the waiter's place in the menu.
         const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
         if (saved) {
-            showCategory(saved.category);
+            const savedTab = grid.querySelector('.menu-grid-tab[data-category="' + saved.category + '"]');
+            showCategory(savedTab ? saved.category : '');
             body.scrollTop = saved.scrollTop;
         }
 
-        grid.querySelectorAll('.menu-grid-tile').forEach(function (tile) {
+        const pendingKey = 'menu_grid_pending_option';
+        const choice = grid.querySelector('.menu-grid-choice');
+        let choiceTile = null;
+
+        function addItem(itemId) {
+            grid.classList.add('busy');
+            $('#item').val(itemId);
+            $('#add_item_form').submit();
+        }
+
+        // The chosen option is added right after the item, once the register has reloaded.
+        const pending = JSON.parse(sessionStorage.getItem(pendingKey) || 'null');
+        sessionStorage.removeItem(pendingKey);
+        if (pending && Date.now() - pending.at < 30000) {
+            addItem(pending.optionId);
+            return;
+        }
+
+        function closeChoice() {
+            choice.hidden = true;
+            choiceTile = null;
+        }
+
+        grid.querySelectorAll('.menu-grid-tile:not(.menu-grid-option)').forEach(function (tile) {
             tile.addEventListener('click', function () {
                 if (grid.classList.contains('busy')) {
                     return;
                 }
-                grid.classList.add('busy');
-                tile.classList.add('adding');
 
                 const activeTab = grid.querySelector('.menu-grid-tab.active');
                 sessionStorage.setItem(storageKey, JSON.stringify({
@@ -92,10 +142,37 @@
                     scrollTop: body.scrollTop
                 }));
 
-                $('#item').val(tile.dataset.itemId);
-                $('#add_item_form').submit();
+                if (choice && tile.dataset.choice) {
+                    choiceTile = tile;
+                    choice.querySelector('.menu-grid-choice-item').textContent = tile.title;
+                    choice.hidden = false;
+                    return;
+                }
+
+                tile.classList.add('adding');
+                addItem(tile.dataset.itemId);
             });
         });
+
+        if (choice) {
+            choice.querySelectorAll('.menu-grid-option').forEach(function (option) {
+                option.addEventListener('click', function () {
+                    if (!choiceTile || grid.classList.contains('busy')) {
+                        return;
+                    }
+                    option.classList.add('adding');
+                    choiceTile.classList.add('adding');
+                    sessionStorage.setItem(pendingKey, JSON.stringify({optionId: option.dataset.itemId, at: Date.now()}));
+                    addItem(choiceTile.dataset.itemId);
+                });
+            });
+            choice.querySelector('.menu-grid-choice-cancel').addEventListener('click', closeChoice);
+            choice.addEventListener('click', function (event) {
+                if (event.target === choice) {
+                    closeChoice();
+                }
+            });
+        }
     })();
 </script>
 <?php endif; ?>

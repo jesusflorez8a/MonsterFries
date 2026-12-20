@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 return [
-    'all'         => '',
-    'description' => '',
-    'name'        => '',
+    'all'           => '',
+    'cancel'        => '',
+    'choose_option' => '',
+    'description'   => '',
+    'name'          => '',
+    'summary'       => '',
 ];
