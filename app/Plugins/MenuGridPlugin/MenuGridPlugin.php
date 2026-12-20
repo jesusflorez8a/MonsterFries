@@ -94,26 +94,62 @@ class MenuGridPlugin extends BasePlugin
 
     public function renderSummary(array $data = []): void
     {
-        echo $this->renderView('summary', ['lines' => self::summarizeCart($data['cart'] ?? [])]);
+        $categories = self::groupItems(model(Item::class)->get_all()->getResultArray(), fn (string $picture): ?string => null);
+        $choiceCategory = (string) $this->getSetting('choice_category', '');
+        $triggers = json_decode((string) $this->getSetting('choice_triggers', '[]'), true);
+        $choice = self::splitChoice($categories, $choiceCategory, is_array($triggers) ? $triggers : []);
+
+        echo $this->renderView('summary', [
+            'lines' => self::summarizeCart($data['cart'] ?? [], array_column($choice['options'], 'id'), $choice['choiceItemIds']),
+        ]);
     }
 
     /**
      * Adds up the cart lines of the same item, so an order taken one line per unit still reads as
-     * "2 × CHILIMONSTER" next to the totals.
+     * "2 × CHORIMONSTER". An option line (e.g. the potato base) right after a dish that asks for
+     * one is counted under that dish, so each dish shows which options it was ordered with.
      *
-     * @return list<array{name: string, quantity: string, total: string}>
+     * @param list<int> $optionItemIds
+     * @param list<int> $choiceItemIds
+     *
+     * @return list<array{name: string, quantity: string, total: string, options: list<array{name: string, quantity: string, total: string}>}>
      */
-    public static function summarizeCart(array $cart): array
+    public static function summarizeCart(array $cart, array $optionItemIds = [], array $choiceItemIds = []): array
     {
+        usort($cart, fn (array $a, array $b): int => (int) $a['line'] <=> (int) $b['line']);
+
         $lines = [];
+        $previousDishKey = null;
         foreach ($cart as $item) {
-            $key = (string) $item['item_id'];
-            $lines[$key] ??= ['name' => (string) $item['name'], 'quantity' => '0', 'total' => '0'];
-            $lines[$key]['quantity'] = bcadd($lines[$key]['quantity'], (string) $item['quantity'], 3);
-            $lines[$key]['total'] = bcadd($lines[$key]['total'], (string) $item['discounted_total'], 2);
+            $itemId = (int) $item['item_id'];
+            $isOption = in_array($itemId, $optionItemIds, true);
+
+            if ($isOption && $previousDishKey !== null) {
+                self::addToLine($lines[$previousDishKey]['options'][$itemId], $item);
+                $previousDishKey = null;
+
+                continue;
+            }
+
+            $key = ($isOption ? 'option-' : 'item-') . $itemId;
+            self::addToLine($lines[$key], $item);
+            $lines[$key]['options'] ??= [];
+            $previousDishKey = in_array($itemId, $choiceItemIds, true) ? $key : null;
         }
 
+        foreach ($lines as &$line) {
+            $line['options'] = array_values($line['options']);
+        }
+        unset($line);
+
         return array_values($lines);
+    }
+
+    private static function addToLine(?array &$line, array $item): void
+    {
+        $line ??= ['name' => (string) $item['name'], 'quantity' => '0', 'total' => '0'];
+        $line['quantity'] = bcadd($line['quantity'], (string) $item['quantity'], 3);
+        $line['total'] = bcadd($line['total'], (string) $item['discounted_total'], 2);
     }
 
     /**

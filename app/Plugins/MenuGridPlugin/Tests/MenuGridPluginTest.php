@@ -93,9 +93,9 @@ class MenuGridPluginTest extends CIUnitTestCase
     public function testSummarizeCart_AcceptsSeparateLinesOfTheSameItem(): void
     {
         $cart = [
-            1 => ['item_id' => 7, 'name' => 'Chili', 'quantity' => '1', 'discounted_total' => '32900'],
-            2 => ['item_id' => 9, 'name' => 'Coca Cola', 'quantity' => '2', 'discounted_total' => '10000'],
-            3 => ['item_id' => 7, 'name' => 'Chili', 'quantity' => '1', 'discounted_total' => '32900'],
+            1 => ['line' => 1, 'item_id' => 7, 'name' => 'Chili', 'quantity' => '1', 'discounted_total' => '32900'],
+            2 => ['line' => 2, 'item_id' => 9, 'name' => 'Coca Cola', 'quantity' => '2', 'discounted_total' => '10000'],
+            3 => ['line' => 3, 'item_id' => 7, 'name' => 'Chili', 'quantity' => '1', 'discounted_total' => '32900'],
         ];
 
         $lines = MenuGridPlugin::summarizeCart($cart);
@@ -103,5 +103,25 @@ class MenuGridPluginTest extends CIUnitTestCase
         $this->assertSame(['Chili', 'Coca Cola'], array_column($lines, 'name'));
         $this->assertSame('2.000', $lines[0]['quantity']);
         $this->assertSame('65800.00', $lines[0]['total']);
+    }
+
+    public function testSummarizeCart_AcceptsOptionsUnderTheDishThatAsksForThem(): void
+    {
+        $cart = [
+            5 => ['line' => 5, 'item_id' => 3, 'name' => 'Chori', 'quantity' => '1', 'discounted_total' => '25900'],
+            1 => ['line' => 1, 'item_id' => 3, 'name' => 'Chori', 'quantity' => '1', 'discounted_total' => '25900'],
+            2 => ['line' => 2, 'item_id' => 50, 'name' => 'Criolla', 'quantity' => '1', 'discounted_total' => '0'],
+            6 => ['line' => 6, 'item_id' => 51, 'name' => 'Francesa', 'quantity' => '1', 'discounted_total' => '0'],
+            3 => ['line' => 3, 'item_id' => 9, 'name' => 'Coca Cola', 'quantity' => '1', 'discounted_total' => '5000'],
+            4 => ['line' => 4, 'item_id' => 50, 'name' => 'Criolla', 'quantity' => '1', 'discounted_total' => '0'],
+        ];
+
+        $lines = MenuGridPlugin::summarizeCart($cart, [50, 51], [3]);
+
+        $this->assertSame(['Chori', 'Coca Cola', 'Criolla'], array_column($lines, 'name'));
+        $this->assertSame('2.000', $lines[0]['quantity']);
+        $this->assertSame(['Criolla', 'Francesa'], array_column($lines[0]['options'], 'name'));
+        $this->assertSame('1.000', $lines[0]['options'][0]['quantity']);
+        $this->assertSame([], $lines[1]['options']);
     }
 }
