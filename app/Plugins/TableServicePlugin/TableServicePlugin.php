@@ -610,6 +610,8 @@ class TableServicePlugin extends BasePlugin
             }
         }
 
+        $showTimes = self::roleOf((int) session('person_id')) !== self::ROLE_WAITER;
+
         echo $this->renderView('map', [
             'tables'    => self::placeTables($tables, model(TableServiceLayout::class)->positions()),
             'staff'     => $staff,
@@ -620,10 +622,11 @@ class TableServicePlugin extends BasePlugin
             'tickets'   => [
                 'print'   => $printTickets,
                 'pending' => $pendingTickets,
-                'done'    => array_slice($doneTickets, 0, 10),
+                // Kitchen times are for whoever logged in as a manager or the owner, not the waiters' login.
+                'done'    => $showTimes ? array_slice($doneTickets, 0, 10) : [],
                 'average' => [
-                    'count'   => count($kitchenMinutes),
-                    'minutes' => empty($kitchenMinutes) ? 0 : (int) round(array_sum($kitchenMinutes) / count($kitchenMinutes)),
+                    'count'   => $showTimes ? count($kitchenMinutes) : 0,
+                    'minutes' => !$showTimes || empty($kitchenMinutes) ? 0 : (int) round(array_sum($kitchenMinutes) / count($kitchenMinutes)),
                 ],
             ],
         ]);
