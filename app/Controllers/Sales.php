@@ -1231,7 +1231,8 @@ class Sales extends Secure_Controller
 
         $data['amount_change'] = $data['amount_due'] * -1;
 
-        $employee_info = $this->employee->getInfo($this->sale_lib->get_employee());
+        $registerEmployeeId = $this->sale_lib->get_employee();
+        $employee_info = $this->employee->getInfo($registerEmployeeId > 0 ? $registerEmployeeId : (int) $this->employee->get_logged_in_employee_info()->person_id);
         $data['employee'] = $employee_info->first_name . ' ' . mb_substr($employee_info->last_name, 0, 1);
         $this->_load_customer_data($this->sale_lib->get_customer(), $data);
 
@@ -1757,7 +1758,8 @@ class Sales extends Secure_Controller
 
     /**
      * A resumed suspended order stays credited to the employee who took it, not to whoever
-     * charges or suspends it again.
+     * charges or suspends it again. A new sale goes to the employee set on the register (e.g. by a
+     * plugin taking orders for several waiters on one login), or else to whoever is logged in.
      */
     private function orderEmployeeId(int $saleId, int $loggedInEmployeeId): int
     {
@@ -1765,7 +1767,9 @@ class Sales extends Secure_Controller
             return (int) $this->sale->get_employee($saleId)->person_id;
         }
 
-        return $loggedInEmployeeId;
+        $registerEmployeeId = $this->sale_lib->get_employee();
+
+        return $registerEmployeeId > 0 ? $registerEmployeeId : $loggedInEmployeeId;
     }
 
     /**
@@ -1809,6 +1813,7 @@ class Sales extends Secure_Controller
             $this->sale_lib->clear_all();
         } else {
             $data['success'] = lang('Sales.successfully_suspended_sale');
+            triggerPluginEvent('sale_suspended', $saleIdNum, $dinner_table === null ? null : (int) $dinner_table, decodePluginData($this->request->getPost('plugin_data')));
             $this->sale_lib->clear_all();
         }
 

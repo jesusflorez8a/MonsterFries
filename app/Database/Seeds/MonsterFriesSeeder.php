@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\Item;
 use App\Models\Item_quantity;
 use App\Models\Stock_location;
+use App\Plugins\TableServicePlugin\Models\TableServicePin;
 use CodeIgniter\CLI\CLI;
 use CodeIgniter\Database\Seeder;
 use RuntimeException;
@@ -19,10 +20,11 @@ use Transliterator;
  *
  *   MONSTER_FRIES_SEDE=san_gil php spark db:seed MonsterFriesSeeder
  *
- * Initial passwords come from MF_OWNER_PASSWORD, MF_ADMIN_PASSWORD and MF_MESERO_PASSWORD;
- * any that is not set is generated and printed once. MF_MESEROS adds one login per waiter
- * (comma-separated full names), each with a generated password. Safe to run more than once: existing
- * users, locations and items (matched by name) are left as they are.
+ * Initial passwords come from MF_OWNER_PASSWORD, MF_ADMIN_PASSWORD, MF_MESERO_PASSWORD and
+ * MF_CAJA_PASSWORD; any that is not set is generated and printed once. MF_MESEROS adds one login per
+ * waiter (comma-separated full names), each with a generated password. Everyone but the shared
+ * register login gets a 4-digit PIN for the table map, generated and printed once. Safe to run more
+ * than once: existing users, PINs, locations and items (matched by name) are left as they are.
  */
 class MonsterFriesSeeder extends Seeder
 {
@@ -69,6 +71,9 @@ class MonsterFriesSeeder extends Seeder
 
     // Tappable product tiles in the sales register, so waiters pick items without searching.
     private const MENU_GRID_PLUGIN = 'menu_grid';
+
+    // Tables are opened from a map on one shared register login, under each waiter's PIN.
+    private const TABLE_SERVICE_PLUGIN = 'table_service';
 
     // Tapping a salchipapa or the build-your-own base asks for the potato base.
     private const BASE_CATEGORY = 'Base';
@@ -180,8 +185,37 @@ class MonsterFriesSeeder extends Seeder
         if (!$pluginManager->enablePlugin(self::MENU_GRID_PLUGIN)
             || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'choice_category', self::BASE_CATEGORY)
             || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'choice_triggers', json_encode(self::BASE_TRIGGERS, JSON_UNESCAPED_UNICODE))
-            || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'build_category', self::BUILD_CATEGORY)) {
+            || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'build_category', self::BUILD_CATEGORY)
+            || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'show_open_orders', '0')) {
             throw new RuntimeException('Could not set up the product grid plugin.');
+        }
+
+        if (!$pluginManager->enablePlugin(self::TABLE_SERVICE_PLUGIN)) {
+            throw new RuntimeException('Could not set up the table map plugin.');
+        }
+        $this->seedPins($sede);
+    }
+
+    /**
+     * Gives everyone who takes or manages orders a PIN for the table map, except the shared
+     * register login.
+     */
+    private function seedPins(array $sede): void
+    {
+        $pins = model(TableServicePin::class);
+        $sharedLogin = 'caja.' . $sede['slug'];
+
+        foreach ($this->db->table('employees')->select('person_id, username')->where('deleted', 0)->get()->getResultArray() as $employee) {
+            $personId = (int) $employee['person_id'];
+            if ($employee['username'] === $sharedLogin || $pins->hasPin($personId)) {
+                continue;
+            }
+
+            $pin = str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT);
+            if (!$pins->setPin($personId, $pin)) {
+                throw new RuntimeException("Could not set the PIN of {$employee['username']}.");
+            }
+            CLI::write("PIN {$employee['username']}: {$pin}", 'yellow');
         }
     }
 
@@ -377,6 +411,8 @@ class MonsterFriesSeeder extends Seeder
 
         $this->saveEmployee($employee, NEW_ENTRY, 'admin.' . $sede['slug'], 'Administrador', $sede['name'], 'MF_ADMIN_PASSWORD', $adminGrants);
         $this->saveEmployee($employee, NEW_ENTRY, 'mesero.' . $sede['slug'], 'Mesero', $sede['name'], 'MF_MESERO_PASSWORD', $meseroGrants);
+        // The one login the shared register stays on; waiters identify themselves with their PIN.
+        $this->saveEmployee($employee, NEW_ENTRY, 'caja.' . $sede['slug'], 'Caja', $sede['name'], 'MF_CAJA_PASSWORD', $meseroGrants);
 
         // One login per waiter, so the employee reports show what each of them sold:
         // MF_MESEROS="Juan Pérez,Ana Gómez" creates juan.perez.sangil and ana.gomez.sangil.

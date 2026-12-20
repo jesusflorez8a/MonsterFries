@@ -34,7 +34,7 @@ class MenuGridPlugin extends BasePlugin
 
     public function getVersion(): string
     {
-        return '1.2.0';
+        return '1.3.0';
     }
 
     public function registerEvents(): void
@@ -56,7 +56,9 @@ class MenuGridPlugin extends BasePlugin
         $triggers = json_decode((string) $this->getSetting('choice_triggers', '[]'), true);
         $choice = self::splitChoice($categories, (string) $this->getSetting('choice_category', ''), is_array($triggers) ? $triggers : []);
 
-        $choice['openOrders'] = empty($data['cart']) ? $this->openOrders() : [];
+        // Off when another way of reopening orders (e.g. a table map) is in use.
+        $showOpenOrders = (string) $this->getSetting('show_open_orders', '1') === '1';
+        $choice['openOrders'] = $showOpenOrders && empty($data['cart']) ? $this->openOrders() : [];
         // Whoever keeps the catalog (the manager) also gets the register's search, new item and
         // mode controls; everyone else only picks from the grid.
         $choice['gridOnly'] = !model(Employee::class)->has_grant('items', (int) session('person_id'));

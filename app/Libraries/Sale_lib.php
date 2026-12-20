@@ -1179,6 +1179,7 @@ class Sale_lib
         $this->clear_giftcard_remainder();
         $this->empty_payments();
         $this->remove_customer();
+        $this->remove_employee();
         $this->clear_cash_flags();
         $this->session->remove('return_original_sale_id');
     }

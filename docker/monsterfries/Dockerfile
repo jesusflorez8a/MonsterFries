@@ -1,5 +1,5 @@
-# Monster Fries image: the published OSPOS image plus the Monster Fries theme, product grid
-# plugin and seeder.
+# Monster Fries image: the published OSPOS image plus the Monster Fries theme, product grid and
+# table map plugins and seeder.
 #
 # header.php and login.php in the published image already have their CSS/JS bundles injected
 # by the frontend build, so they are patched in place instead of being replaced by the
@@ -9,6 +9,7 @@ FROM jekkos/opensourcepos:master
 
 COPY app/Database/Seeds/MonsterFriesSeeder.php /app/app/Database/Seeds/MonsterFriesSeeder.php
 COPY app/Plugins/MenuGridPlugin /app/app/Plugins/MenuGridPlugin
+COPY app/Plugins/TableServicePlugin /app/app/Plugins/TableServicePlugin
 COPY app/Views/sales/register.php /app/app/Views/sales/register.php
 COPY app/Controllers/Sales.php /app/app/Controllers/Sales.php
 COPY app/Libraries/Sale_lib.php /app/app/Libraries/Sale_lib.php
@@ -22,7 +23,7 @@ RUN grep -q 'css/monsterfries.css' /app/app/Views/partial/header.php \
     grep -q 'css/monsterfries.css' /app/app/Views/partial/header.php \
     && grep -q 'css/monsterfries.css' /app/app/Views/login.php \
     && grep -q 'sales_register_item_picker' /app/app/Views/sales/register.php \
-    && chown -R root:www-data /app/app/Database/Seeds/MonsterFriesSeeder.php /app/app/Plugins/MenuGridPlugin \
+    && chown -R root:www-data /app/app/Database/Seeds/MonsterFriesSeeder.php /app/app/Plugins/MenuGridPlugin /app/app/Plugins/TableServicePlugin \
         /app/app/Views/sales/register.php /app/app/Controllers/Sales.php /app/app/Libraries/Sale_lib.php /app/public/css/monsterfries.css /app/public/images/monsterfries \
-    && chmod -R go-w,o=,g+rX /app/app/Database/Seeds/MonsterFriesSeeder.php /app/app/Plugins/MenuGridPlugin \
+    && chmod -R go-w,o=,g+rX /app/app/Database/Seeds/MonsterFriesSeeder.php /app/app/Plugins/MenuGridPlugin /app/app/Plugins/TableServicePlugin \
         /app/app/Views/sales/register.php /app/app/Controllers/Sales.php /app/app/Libraries/Sale_lib.php /app/public/css/monsterfries.css /app/public/images/monsterfries
