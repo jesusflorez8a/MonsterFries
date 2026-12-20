@@ -4,6 +4,7 @@
  * @var list<array{id: int, name: string, price: string, picture: ?string}> $options
  * @var list<int> $choiceItemIds
  * @var list<array{saleId: int, table: string, employee: string}> $openOrders
+ * @var bool $gridOnly
  */
 ?>
 <?php if (!empty($categories)): ?>
@@ -72,6 +73,14 @@
         </div>
     <?php endif; ?>
 </div>
+
+<?php if ($gridOnly): ?>
+<style>
+    /* The add form stays in the page: the grid submits items through it. */
+    #add_item_form,
+    #mode_form .panel-body > ul > li:nth-child(-n+2) { display: none; }
+</style>
+<?php endif; ?>
 
 <style>
     .menu-grid { padding: 8px; }

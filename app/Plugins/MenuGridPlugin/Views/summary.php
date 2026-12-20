@@ -117,4 +117,26 @@ unset($group);
         });
     })();
 </script>
+
+<script>
+    // The line description is used as an optional note to the kitchen, saved as soon as it changes.
+    (function () {
+        const noteLabel = <?= json_encode(lang('MenuGridPlugin.note'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+        const placeholder = <?= json_encode(lang('MenuGridPlugin.note_placeholder'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+
+        document.querySelectorAll('#cart_contents input[name="description"]').forEach(function (input) {
+            input.placeholder = placeholder;
+            input.removeAttribute('onclick');
+            const labelCell = input.closest('td').previousElementSibling;
+            if (labelCell) {
+                labelCell.textContent = noteLabel;
+            }
+            input.addEventListener('change', function () {
+                if (input.form) {
+                    input.form.submit();
+                }
+            });
+        });
+    })();
+</script>
 <?php endif; ?>

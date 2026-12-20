@@ -57,7 +57,7 @@ class MonsterFriesSeeder extends Seeder
         'dateformat'          => 'd/m/Y',
         'timeformat'          => 'h:i A',
         'tax_included'        => '1',
-        'receipt_show_description' => '0',
+        'receipt_show_description' => '1',
         'receipt_show_serialnumber' => '0',
         'theme'               => 'flatly',
     ];
@@ -90,71 +90,73 @@ class MonsterFriesSeeder extends Seeder
 
     // Salchipapas let the customer pick criolla or francesa at no charge; OSPOS has no
     // per-line modifiers, so the base is rung up as a $0 item that prints on the ticket.
+    // Items carry no description: a cart line starts with the item's description, and that
+    // field is left free for notes to the kitchen.
     private const MENU = [
         'Salchipapas' => [
-            ['CHILIMONSTER', 32900, 'Papas de tu elección bañadas en salsas de la casa, con salchicha, carne desmechada, guacamole, pico de gallo y tostacos picantes.'],
-            ['CAMPIMONSTER', 29900, 'Papas de tu elección bañadas en salsas de la casa, con salchicha, queso gratinado, pulled pork y maduritos.'],
-            ['COSTIMONSTER', 34900, 'Papas de tu elección bañadas en salsa de la casa, con salchicha, queso gratinado, tocineta y costillitas de cerdo sin hueso en salsa bbq.'],
-            ['CHICKENMONSTER', 30900, 'Papas de tu elección bañadas en salsas de la casa, con chorizo, queso gratinado, pollo desmechado en tártara, papa ripio y maíz dulce.'],
-            ['COMBO MONSTRICO', 26900, 'Papitas a la francesa bañadas en salsas de la casa, con queso gratinado, salchicha, nuggets de pollo, jugo en caja y juguete sorpresa.'],
-            ['FILIMONSTER', 59900, '¡Ideal para compartir! Papas de tu elección con chorizo ahumado, pulled pork, chicharrón carnudo, pechuga en trozos, costilla de cerdo sin hueso y huevos de codorniz.'],
-            ['MONSTERGIL', 33900, 'Papas de tu elección con salchicha, queso gratinado, morrongo (carne y pechuga en trozos en salsa bbq y cebolla grillé) y huevitos de codorniz.'],
-            ['PORKIMONSTER', 35900, 'Papas de tu elección bañadas en salsas de la casa, con salchicha, queso gratinado, chicharrón carnudo, guacamole y limón.'],
-            ['CHORIMONSTER', 25900, 'Papas de tu elección bañadas en salsas de la casa, con queso gratinado, salchicha ahumada y chorizo.'],
+            ['CHILIMONSTER', 32900],
+            ['CAMPIMONSTER', 29900],
+            ['COSTIMONSTER', 34900],
+            ['CHICKENMONSTER', 30900],
+            ['COMBO MONSTRICO', 26900],
+            ['FILIMONSTER', 59900],
+            ['MONSTERGIL', 33900],
+            ['PORKIMONSTER', 35900],
+            ['CHORIMONSTER', 25900],
         ],
         'Base' => [
-            ['Base papa criolla', 0, 'Base sin costo adicional para salchipapas.'],
-            ['Base papa francesa', 0, 'Base sin costo adicional para salchipapas.'],
+            ['Base papa criolla', 0],
+            ['Base papa francesa', 0],
         ],
         'Ármala a tu gusto' => [
-            ['Base de papa', 10000, ''],
-            ['Salchicha', 6000, ''],
-            ['Salchicha ranchera', 8900, ''],
-            ['Tocineta', 6000, ''],
-            ['Chorizo', 6000, ''],
-            ['Pollo desmechado', 9000, ''],
-            ['Pulled Pork', 9000, ''],
-            ['Morrongo', 13000, ''],
-            ['Carne en trozos', 9000, ''],
-            ['Pechuga en trozos', 9000, ''],
-            ['Chicharrón carnudo', 14000, ''],
-            ['Costillas de cerdo en bbq', 12000, ''],
-            ['Nuggets de pollo', 8900, ''],
-            ['Carne desmechada', 9000, ''],
-            ['Huevitos de codorniz', 5000, ''],
-            ['Queso gratinado', 5000, ''],
-            ['Guacamole', 7000, ''],
-            ['Pico de gallo', 2000, ''],
-            ['Maíz dulce', 4000, ''],
-            ['Tostacos', 3000, ''],
-            ['Maduritos', 5000, ''],
-            ['Papa ripio', 2500, ''],
-            ['Cebolla grillé', 2500, ''],
-            ['Sour Cream', 3000, ''],
-            ['Salsa x3', 2500, ''],
-            ['Limón', 1000, ''],
+            ['Base de papa', 10000],
+            ['Salchicha', 6000],
+            ['Salchicha ranchera', 8900],
+            ['Tocineta', 6000],
+            ['Chorizo', 6000],
+            ['Pollo desmechado', 9000],
+            ['Pulled Pork', 9000],
+            ['Morrongo', 13000],
+            ['Carne en trozos', 9000],
+            ['Pechuga en trozos', 9000],
+            ['Chicharrón carnudo', 14000],
+            ['Costillas de cerdo en bbq', 12000],
+            ['Nuggets de pollo', 8900],
+            ['Carne desmechada', 9000],
+            ['Huevitos de codorniz', 5000],
+            ['Queso gratinado', 5000],
+            ['Guacamole', 7000],
+            ['Pico de gallo', 2000],
+            ['Maíz dulce', 4000],
+            ['Tostacos', 3000],
+            ['Maduritos', 5000],
+            ['Papa ripio', 2500],
+            ['Cebolla grillé', 2500],
+            ['Sour Cream', 3000],
+            ['Salsa x3', 2500],
+            ['Limón', 1000],
         ],
         'Sodas' => [
-            ['Soda de verano', 9500, 'Reducción de vino tinto, canela, sirope de naranja y limón.'],
-            ['Soda frutos amarillos', 9500, 'Infusión de maracuyá y naranja.'],
+            ['Soda de verano', 9500],
+            ['Soda frutos amarillos', 9500],
         ],
         'Granizados' => [
-            ['Granizado Maracumango', 9500, ''],
-            ['Granizado Frutos tropicales', 9500, ''],
-            ['Granizado Maracuyá', 9000, ''],
-            ['Granizado de limón', 6000, ''],
+            ['Granizado Maracumango', 9500],
+            ['Granizado Frutos tropicales', 9500],
+            ['Granizado Maracuyá', 9000],
+            ['Granizado de limón', 6000],
         ],
         'Bebidas' => [
-            ['Coca Cola 400', 5000, ''],
-            ['Coca Cola Zero', 5000, ''],
-            ['Sprite 400', 5000, ''],
-            ['Cuatro 400', 5000, ''],
-            ['Soda Bretaña', 4500, ''],
-            ['Soda con limón', 5000, ''],
-            ['Zumo de limón', 1500, ''],
-            ['Agua sin gas', 4000, ''],
-            ['Quatro 1.5Lt', 9900, ''],
-            ['Coca Cola 1.5 Lt', 9900, ''],
+            ['Coca Cola 400', 5000],
+            ['Coca Cola Zero', 5000],
+            ['Sprite 400', 5000],
+            ['Cuatro 400', 5000],
+            ['Soda Bretaña', 4500],
+            ['Soda con limón', 5000],
+            ['Zumo de limón', 1500],
+            ['Agua sin gas', 4000],
+            ['Quatro 1.5Lt', 9900],
+            ['Coca Cola 1.5 Lt', 9900],
         ],
     ];
 
@@ -222,20 +224,26 @@ class MonsterFriesSeeder extends Seeder
         $itemQuantity = model(Item_quantity::class);
 
         foreach (self::MENU as $category => $products) {
-            foreach ($products as [$name, $price, $description]) {
+            foreach ($products as [$name, $price]) {
                 $alreadyThere = $this->db->table('items')
                     ->where('name', $name)
                     ->where('deleted', 0)
                     ->countAllResults() > 0;
 
                 if ($alreadyThere) {
+                    // Earlier versions stored the menu text as the description.
+                    $this->db->table('items')
+                        ->where('name', $name)
+                        ->where('deleted', 0)
+                        ->update(['description' => '']);
+
                     continue;
                 }
 
                 $itemData = [
                     'name'                  => $name,
                     'category'              => $category,
-                    'description'           => $description,
+                    'description'           => '',
                     'cost_price'            => '0.00',
                     'unit_price'            => number_format($price, 2, '.', ''),
                     'allow_alt_description' => 1,

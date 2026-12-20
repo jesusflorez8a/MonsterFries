@@ -57,6 +57,9 @@ class MenuGridPlugin extends BasePlugin
         $choice = self::splitChoice($categories, (string) $this->getSetting('choice_category', ''), is_array($triggers) ? $triggers : []);
 
         $choice['openOrders'] = empty($data['cart']) ? $this->openOrders() : [];
+        // Whoever keeps the catalog (the manager) also gets the register's search, new item and
+        // mode controls; everyone else only picks from the grid.
+        $choice['gridOnly'] = !model(Employee::class)->has_grant('items', (int) session('person_id'));
 
         echo $this->renderView('picker', $choice);
     }
