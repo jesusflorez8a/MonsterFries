@@ -11,12 +11,17 @@ use App\Models\Sale;
 use App\Plugins\TableServicePlugin\Models\TableServiceLayout;
 use App\Plugins\TableServicePlugin\Models\TableServiceOrder;
 use App\Plugins\TableServicePlugin\Models\TableServicePin;
+use App\Plugins\TableServicePlugin\Models\TableServiceTicket;
+use App\Plugins\TableServicePlugin\Models\TableServiceTicketLine;
 use CodeIgniter\Events\Events;
 use Config\Database;
+use Throwable;
 
 /**
  * Table service on one shared register: tables are opened from a map, and every order is taken
- * under the waiter who typed their 4-digit PIN, so it stays theirs whoever charges it.
+ * under the waiter who typed their 4-digit PIN, so it stays theirs whoever charges it. Each time an
+ * order is suspended or charged, what is new since its last round goes out on a kitchen ticket and
+ * a bar ticket.
  */
 class TableServicePlugin extends BasePlugin
 {
@@ -27,7 +32,11 @@ class TableServicePlugin extends BasePlugin
     // Delivery and take-away (OSPOS tables 1 and 2) are never occupied and take any number of orders.
     public const LAST_COUNTER_TABLE = 2;
 
+    public const STATION_KITCHEN = 'kitchen';
+    public const STATION_BAR = 'bar';
+
     private const SESSION_ORDER = 'table_service_order';
+    private const SESSION_PRINT = 'table_service_print';
 
     public function getPluginId(): string
     {
@@ -46,7 +55,7 @@ class TableServicePlugin extends BasePlugin
 
     public function getVersion(): string
     {
-        return '1.0.0';
+        return '1.1.0';
     }
 
     public function registerEvents(): void
@@ -64,7 +73,7 @@ class TableServicePlugin extends BasePlugin
     public function uninstall(): bool
     {
         $forge = Database::forge();
-        foreach (['table_service_pins', 'table_service_layout', 'table_service_orders'] as $table) {
+        foreach (['table_service_pins', 'table_service_layout', 'table_service_orders', 'table_service_tickets', 'table_service_ticket_lines'] as $table) {
             $forge->dropTable($table, true);
         }
         (new PluginMigrationModel())->setVersion($this->getPluginId(), 0);
@@ -130,12 +139,209 @@ class TableServicePlugin extends BasePlugin
         $openedAt = is_array($order) && in_array($order['saleId'], [NEW_ENTRY, $saleId], true) ? $order['openedAt'] : date('Y-m-d H:i:s');
         model(TableServiceOrder::class)->recordOpened($saleId, $dinnerTableId, $openedAt);
         self::endOrder();
+        $this->sendTickets($saleId);
     }
 
     public function onSaleCompleted(int $saleId, int $saleType, array $pluginData = []): void
     {
+        $this->sendTickets($saleId);
         model(TableServiceOrder::class)->recordClosed($saleId);
         self::endOrder();
+    }
+
+    /**
+     * Writes a ticket per station with what the order has gained or lost since its last round,
+     * and queues them for printing on the map. A failure here is logged and never stops the sale.
+     */
+    private function sendTickets(int $saleId): void
+    {
+        try {
+            $lines = model(Sale::class)->get_sale_items_ordered($saleId)->getResultArray();
+            $lineModel = model(TableServiceTicketLine::class);
+            $changes = self::ticketChanges(self::ticketUnits($lines, $this->ticketConfig()), $lineModel->sentUnits($saleId));
+            if (empty($changes)) {
+                return;
+            }
+
+            $byStation = [];
+            foreach ($changes as $unit) {
+                $byStation[$unit['station']][] = $unit;
+            }
+            uksort($byStation, fn (string $a, string $b): int => ($a === self::STATION_BAR) <=> ($b === self::STATION_BAR));
+
+            $sale = model(Sale::class)->find($saleId) ?? [];
+            $tableName = model(Dinner_table::class)->get_name((string) ($sale['dinner_table_id'] ?? ''));
+            $waiter = model(Employee::class)->getInfo((int) ($sale['employee_id'] ?? 0));
+            $waiterName = trim(html_entity_decode(($waiter->first_name ?? '') . ' ' . ($waiter->last_name ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+
+            $tickets = model(TableServiceTicket::class);
+            if (!$tickets->db->transBegin()) {
+                return;
+            }
+
+            $round = $tickets->nextRound($saleId);
+            $ticketIds = [];
+            foreach ($byStation as $station => $units) {
+                $ticketId = $tickets->create($saleId, $station, $round, $tableName, $waiterName);
+                if ($ticketId === false || !$lineModel->addLines($ticketId, $saleId, $station, $units)) {
+                    $tickets->db->transRollback();
+
+                    return;
+                }
+                $ticketIds[] = $ticketId;
+            }
+
+            if (!$tickets->db->transStatus() || !$tickets->db->transCommit()) {
+                $tickets->db->transRollback();
+
+                return;
+            }
+
+            session()->set(self::SESSION_PRINT, $ticketIds);
+        } catch (Throwable $exception) {
+            log_message('error', 'Table service could not send the tickets of sale ' . $saleId . ': ' . $exception->getMessage());
+        }
+    }
+
+    /**
+     * @return array{barCategories: list<string>, optionCategory: string, buildCategory: string, buildStarts: list<string>}
+     */
+    private function ticketConfig(): array
+    {
+        $list = function (string $key): array {
+            $value = json_decode((string) $this->getSetting($key, '[]'), true);
+
+            return is_array($value) ? array_values(array_map('strval', $value)) : [];
+        };
+
+        return [
+            'barCategories'  => $list('bar_categories'),
+            'optionCategory' => (string) $this->getSetting('option_category', ''),
+            'buildCategory'  => (string) $this->getSetting('build_category', ''),
+            'buildStarts'    => $list('build_starts'),
+        ];
+    }
+
+    /**
+     * Turns an order's lines into what a station prepares: a dish with the options picked for it
+     * (such as its potato), a build-your-own dish with its base and toppings, or a drink. Lines are
+     * read in the order they were added, like the register shows them. Identical units add up.
+     *
+     * @param list<array{item_id: int|string, name: string, category: string|null, description: string|null, quantity_purchased: float|string, line: int|string}> $lines
+     * @param array{barCategories: list<string>, optionCategory: string, buildCategory: string, buildStarts: list<string>} $config
+     *
+     * @return array<string, array{key: string, station: string, name: string, detail: string, note: string, quantity: float}>
+     */
+    public static function ticketUnits(array $lines, array $config): array
+    {
+        usort($lines, fn (array $a, array $b): int => (int) $a['line'] <=> (int) $b['line']);
+
+        $parts = [];
+        $current = null;
+        $currentBuild = null;
+        $builds = 0;
+        foreach ($lines as $line) {
+            $name = (string) $line['name'];
+            $category = (string) ($line['category'] ?? '');
+            $note = trim((string) ($line['description'] ?? ''));
+
+            if ($category === $config['optionCategory'] && $current !== null) {
+                $parts[$current]['options'][] = $name;
+                if ($note !== '') {
+                    $parts[$current]['notes'][] = $note;
+                }
+
+                continue;
+            }
+
+            $isBuildLine = $config['buildCategory'] !== '' && $category === $config['buildCategory'];
+            if ($isBuildLine && !in_array($name, $config['buildStarts'], true) && $currentBuild !== null) {
+                $parts[$currentBuild]['toppings'][] = $note === '' ? $name : $name . ' (' . $note . ')';
+
+                continue;
+            }
+
+            $isBuild = $isBuildLine && in_array($name, $config['buildStarts'], true);
+            $parts[] = [
+                'build'    => $isBuild,
+                'itemId'   => (int) $line['item_id'],
+                'name'     => $isBuild ? lang('TableServicePlugin.build_number', ['number' => ++$builds]) : $name,
+                'station'  => in_array($category, $config['barCategories'], true) ? self::STATION_BAR : self::STATION_KITCHEN,
+                'options'  => [],
+                'toppings' => [],
+                'notes'    => $note === '' ? [] : [$note],
+                'quantity' => (float) $line['quantity_purchased'],
+            ];
+            $current = array_key_last($parts);
+            if ($isBuild) {
+                $currentBuild = $current;
+            }
+        }
+
+        $units = [];
+        foreach ($parts as $part) {
+            $options = $part['options'];
+            $toppings = $part['toppings'];
+            $note = implode(' / ', $part['notes']);
+            $sortedOptions = $options;
+            $sortedToppings = $toppings;
+            sort($sortedOptions);
+            sort($sortedToppings);
+            $key = implode('|', [$part['build'] ? 'build' : 'item', $part['itemId'], implode(',', $sortedOptions), implode(',', $sortedToppings), $note]);
+
+            if (isset($units[$key])) {
+                $units[$key]['quantity'] += $part['quantity'];
+                if ($part['build']) {
+                    $units[$key]['name'] .= ', ' . $part['name'];
+                }
+
+                continue;
+            }
+
+            $detail = implode(' · ', $options);
+            if (!empty($toppings)) {
+                $detail .= ($detail === '' ? '' : ' · ') . implode(', ', $toppings);
+            }
+            $units[$key] = [
+                'key'      => $key,
+                'station'  => $part['station'],
+                'name'     => $part['name'],
+                'detail'   => $detail,
+                'note'     => $note,
+                'quantity' => $part['quantity'],
+            ];
+        }
+
+        return $units;
+    }
+
+    /**
+     * What the order gained since the units already sent (positive quantities) and what it lost
+     * (negative quantities), new units first.
+     *
+     * @param array<string, array{key: string, station: string, name: string, detail: string, note: string, quantity: float}> $units
+     * @param array<string, array{key: string, station: string, name: string, detail: string, note: string, quantity: float}> $sent
+     *
+     * @return list<array{key: string, station: string, name: string, detail: string, note: string, quantity: float}>
+     */
+    public static function ticketChanges(array $units, array $sent): array
+    {
+        $changes = [];
+        foreach ($units as $key => $unit) {
+            $quantity = round($unit['quantity'] - ($sent[$key]['quantity'] ?? 0.0), 3);
+            if ($quantity !== 0.0) {
+                $changes[] = ['quantity' => $quantity] + $unit;
+            }
+        }
+        foreach ($sent as $key => $unit) {
+            $quantity = round($unit['quantity'], 3);
+            if (!isset($units[$key]) && $quantity > 0.0) {
+                $changes[] = ['quantity' => -$quantity] + $unit;
+            }
+        }
+        usort($changes, fn (array $a, array $b): int => ($a['quantity'] < 0) <=> ($b['quantity'] < 0));
+
+        return $changes;
     }
 
     public function renderMap(array $data = []): void
@@ -168,6 +374,38 @@ class TableServicePlugin extends BasePlugin
             return;
         }
 
+        $ticketModel = model(TableServiceTicket::class);
+        $printIds = array_map('intval', (array) session(self::SESSION_PRINT));
+        session()->remove(self::SESSION_PRINT);
+        $printTickets = [];
+        foreach ($ticketModel->byIds($printIds) as $ticket) {
+            $printTickets[] = ['id' => (int) $ticket['ticket_id'], 'station' => $ticket['station'], 'table' => $ticket['table_name']];
+        }
+
+        $today = date('Y-m-d 00:00:00');
+        $pending = $ticketModel->pending($today);
+        $pendingLines = model(TableServiceTicketLine::class)->forTickets(array_map('intval', array_column($pending, 'ticket_id')));
+        $pendingTickets = [];
+        $kitchenSince = [];
+        foreach ($pending as $ticket) {
+            $ticketId = (int) $ticket['ticket_id'];
+            $pendingTickets[] = self::ticketForView($ticket) + ['lines' => array_map(self::lineForView(...), $pendingLines[$ticketId] ?? [])];
+            if ($ticket['station'] === self::STATION_KITCHEN) {
+                $kitchenSince[(int) $ticket['sale_id']] ??= $ticket['created_at'];
+            }
+        }
+
+        $doneTickets = array_map(self::ticketForView(...), $ticketModel->doneSince($today));
+        // Tickets that only take dishes back say nothing about how long the kitchen takes.
+        $doneLines = model(TableServiceTicketLine::class)->forTickets(array_column($doneTickets, 'id'));
+        $kitchenMinutes = [];
+        foreach ($doneTickets as $ticket) {
+            $quantities = array_map('floatval', array_column($doneLines[$ticket['id']] ?? [], 'quantity'));
+            if ($ticket['station'] === self::STATION_KITCHEN && !empty($quantities) && max($quantities) > 0) {
+                $kitchenMinutes[] = $ticket['minutes'];
+            }
+        }
+
         $suspended = model(Sale::class)->get_all_suspended(NEW_ENTRY);
         $openedAt = model(TableServiceOrder::class)->openedAt(array_map('intval', array_column($suspended, 'sale_id')));
         $orders = [];
@@ -177,6 +415,7 @@ class TableServicePlugin extends BasePlugin
                 'waiterId' => (int) $sale['employee_id'],
                 'waiter'   => $nameOf((int) $sale['employee_id']),
                 'openedAt' => $openedAt[(int) $sale['sale_id']] ?? $sale['sale_time'],
+                'kitchenSince' => $kitchenSince[(int) $sale['sale_id']] ?? null,
             ];
         }
 
@@ -219,7 +458,52 @@ class TableServicePlugin extends BasePlugin
             'allStaff'  => $allStaff,
             'editing'   => $editing,
             'serverNow' => date('Y-m-d H:i:s'),
+            'tickets'   => [
+                'print'   => $printTickets,
+                'pending' => $pendingTickets,
+                'done'    => array_slice($doneTickets, 0, 10),
+                'average' => [
+                    'count'   => count($kitchenMinutes),
+                    'minutes' => empty($kitchenMinutes) ? 0 : (int) round(array_sum($kitchenMinutes) / count($kitchenMinutes)),
+                ],
+            ],
         ]);
+    }
+
+    /**
+     * @return array{id: int, saleId: int, station: string, round: int, table: string, waiter: string, createdAt: string, doneAt: string|null, minutes: int|null}
+     */
+    private static function ticketForView(array $ticket): array
+    {
+        $doneAt = $ticket['done_at'] ?? null;
+
+        return [
+            'id'        => (int) $ticket['ticket_id'],
+            'saleId'    => (int) $ticket['sale_id'],
+            'station'   => $ticket['station'],
+            'round'     => (int) $ticket['round'],
+            'table'     => $ticket['table_name'],
+            'waiter'    => $ticket['waiter_name'],
+            'createdAt' => $ticket['created_at'],
+            'doneAt'    => $doneAt,
+            'minutes'   => $doneAt === null ? null : (int) round((strtotime($doneAt) - strtotime($ticket['created_at'])) / 60),
+        ];
+    }
+
+    /**
+     * @return array{name: string, detail: string, note: string, quantity: float}
+     */
+    private static function lineForView(array $line): array
+    {
+        return ['name' => $line['name'], 'detail' => $line['detail'], 'note' => $line['note'], 'quantity' => (float) $line['quantity']];
+    }
+
+    /**
+     * A ticket quantity without trailing zeros, such as 2 or 1,5.
+     */
+    public static function formatQuantity(float $quantity): string
+    {
+        return rtrim(rtrim(number_format(abs($quantity), 3, ',', '.'), '0'), ',');
     }
 
     /**

@@ -19,3 +19,5 @@ $routes->post('plugins/table_service/renameTable', $controller . '::postRenameTa
 $routes->post('plugins/table_service/deleteTable', $controller . '::postDeleteTable');
 $routes->post('plugins/table_service/addWaiter', $controller . '::postAddWaiter');
 $routes->post('plugins/table_service/setPin', $controller . '::postSetPin');
+$routes->get('plugins/table_service/ticket/(:num)', $controller . '::getTicket/$1');
+$routes->post('plugins/table_service/ticketDone', $controller . '::postTicketDone');

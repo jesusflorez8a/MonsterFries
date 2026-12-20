@@ -5,26 +5,41 @@
  * @var list<array{id: int, name: string, hasPin: bool}> $allStaff
  * @var bool $editing
  * @var string $serverNow
+ * @var array{print: list<array>, pending: list<array>, done: list<array>, average: array{count: int, minutes: int}} $tickets
  */
+
+use App\Plugins\TableServicePlugin\TableServicePlugin;
 
 $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
 $texts = [
     'add_table'       => lang('TableServicePlugin.add_table'),
     'add_waiter'      => lang('TableServicePlugin.add_waiter'),
+    'bar'             => lang('TableServicePlugin.bar'),
     'change_pin'      => lang('TableServicePlugin.change_pin'),
     'change_waiter'   => lang('TableServicePlugin.change_waiter'),
     'delete_table'    => lang('TableServicePlugin.delete_table'),
+    'done_today'      => lang('TableServicePlugin.done_today'),
     'first_name'      => lang('TableServicePlugin.first_name'),
+    'kitchen'         => lang('TableServicePlugin.kitchen'),
+    'kitchen_minutes' => lang('TableServicePlugin.kitchen_minutes'),
     'last_name'       => lang('TableServicePlugin.last_name'),
     'minutes'         => lang('TableServicePlugin.minutes'),
     'new_order'       => lang('TableServicePlugin.new_order'),
     'new_pin_for'     => lang('TableServicePlugin.new_pin_for'),
+    'no_pending'      => lang('TableServicePlugin.no_pending_tickets'),
     'no_pin'          => lang('TableServicePlugin.no_pin'),
     'open_order'      => lang('TableServicePlugin.open_order'),
     'owner_pin'       => lang('TableServicePlugin.owner_pin'),
     'pin_for'         => lang('TableServicePlugin.pin_for'),
     'rename_table'    => lang('TableServicePlugin.rename_table'),
+    'reprint'         => lang('TableServicePlugin.reprint'),
+    'round'           => lang('TableServicePlugin.round'),
     'table_name'      => lang('TableServicePlugin.table_name'),
+    'ticket_done'     => lang('TableServicePlugin.ticket_done'),
+    'ticket_remove'   => lang('TableServicePlugin.ticket_remove'),
+    'ticket_times'    => lang('TableServicePlugin.ticket_times'),
+    'tickets'         => lang('TableServicePlugin.tickets'),
+    'today_average'   => lang('TableServicePlugin.today_average'),
     'who_manages'     => lang('TableServicePlugin.who_manages'),
     'who_now'         => lang('TableServicePlugin.who_now'),
     'who_takes'       => lang('TableServicePlugin.who_takes'),
@@ -40,10 +55,24 @@ $texts = [
                 <button type="button" class="btn btn-default" data-ts-action="staff"><?= lang('TableServicePlugin.staff') ?></button>
                 <button type="button" class="btn btn-success" data-ts-action="save-layout"><?= lang('TableServicePlugin.save_map') ?></button>
             <?php else: ?>
+                <button type="button" class="btn btn-warning" data-ts-action="tickets">
+                    <?= lang('TableServicePlugin.tickets') ?> <span class="ts-badge"><?= count($tickets['pending']) ?></span>
+                </button>
                 <button type="button" class="btn btn-default" data-ts-action="edit"><?= lang('TableServicePlugin.edit_map') ?></button>
             <?php endif; ?>
         </div>
     </div>
+
+    <?php if (!empty($tickets['print'])): ?>
+        <div class="ts-print-bar">
+            <span><?= lang('TableServicePlugin.tickets_ready', ['table' => esc($tickets['print'][0]['table'])]) ?></span>
+            <?php foreach ($tickets['print'] as $ticket): ?>
+                <button type="button" class="btn btn-success" data-ts-print="<?= (int) $ticket['id'] ?>">
+                    <?= lang('TableServicePlugin.print_station', ['station' => $ticket['station'] === TableServicePlugin::STATION_BAR ? lang('TableServicePlugin.bar') : lang('TableServicePlugin.kitchen')]) ?>
+                </button>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
 
     <?php if ($editing): ?>
         <p class="ts-hint"><?= lang('TableServicePlugin.edit_hint') ?></p>
@@ -66,6 +95,9 @@ $texts = [
                 <?php if ($order !== null): ?>
                     <span class="ts-table-waiter"><?= esc($order['waiter']) ?></span>
                     <span class="ts-table-time" data-ts-opened="<?= esc($order['openedAt'], 'attr') ?>"></span>
+                    <?php if ($order['kitchenSince'] !== null): ?>
+                        <span class="ts-table-kitchen" data-ts-kitchen="<?= esc($order['kitchenSince'], 'attr') ?>"></span>
+                    <?php endif; ?>
                 <?php else: ?>
                     <span class="ts-table-free"><?= lang('TableServicePlugin.free') ?></span>
                 <?php endif; ?>
@@ -99,6 +131,21 @@ $texts = [
     .ts-table-name { font-size: 18px; font-weight: bold; }
     .ts-table-waiter { font-size: 13px; }
     .ts-table-time, .ts-table-free { font-size: 12px; color: #555; }
+    .ts-table-kitchen { margin-top: 2px; padding: 0 6px; border-radius: 8px; background: #f2631d; color: #fff; font-size: 12px; font-weight: bold; }
+    .ts-print-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 14px; border-radius: 14px; background: #ffd23f; font-weight: bold; }
+    .ts-print-bar .btn { font-size: 16px; }
+    .ts-dialog-box:has(.ts-tickets) { max-width: 600px; }
+    .ts-tickets { display: grid; gap: 10px; }
+    .ts-ticket { padding: 10px 12px; border: 2px solid #1f3d1a; border-left-width: 8px; border-radius: 12px; }
+    .ts-ticket-kitchen { border-left-color: #f2631d; }
+    .ts-ticket-bar { border-left-color: #1976d2; }
+    .ts-ticket-head { display: flex; justify-content: space-between; gap: 8px; font-weight: bold; }
+    .ts-ticket-line { margin-top: 4px; }
+    .ts-ticket-line.ts-removed { color: #c62828; text-decoration: line-through; }
+    .ts-ticket-actions { display: flex; gap: 8px; margin-top: 8px; }
+    .ts-ticket-actions .btn { flex: 1; padding: 10px; font-size: 16px; }
+    .ts-section { margin: 14px 0 6px; font-weight: bold; }
+    .ts-muted { color: #666; }
     .ts-editing .ts-table { cursor: move; border-style: dashed; }
     .ts-dialog { position: fixed; inset: 0; z-index: 1060; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.55); }
     .ts-dialog[hidden] { display: none; }
@@ -124,6 +171,7 @@ $texts = [
         const staff = <?= json_encode($staff, $jsonFlags) ?>;
         const allStaff = <?= json_encode($allStaff, $jsonFlags) ?>;
         const editing = <?= json_encode($editing) ?>;
+        const tickets = <?= json_encode($tickets, $jsonFlags) ?>;
         const texts = <?= json_encode($texts, $jsonFlags) ?>;
         const urls = <?= json_encode([
             'base'  => site_url('plugins/table_service/'),
@@ -151,6 +199,9 @@ $texts = [
         function refreshTimes() {
             root.querySelectorAll('[data-ts-opened]').forEach(function (element) {
                 element.textContent = text('minutes', {minutes: minutesSince(element.dataset.tsOpened)});
+            });
+            root.querySelectorAll('[data-ts-kitchen]').forEach(function (element) {
+                element.textContent = text('kitchen_minutes', {minutes: minutesSince(element.dataset.tsKitchen)});
             });
         }
         refreshTimes();
@@ -395,7 +446,89 @@ $texts = [
             });
         });
 
+        function printTicket(ticketId) {
+            let frame = document.getElementById('table_service_print_frame');
+            if (!frame) {
+                frame = element('iframe');
+                frame.id = 'table_service_print_frame';
+                frame.title = texts.tickets;
+                frame.style.cssText = 'position: absolute; left: -10000px; top: 0; width: 80mm; height: 100px; border: 0;';
+                document.body.appendChild(frame);
+            }
+            frame.onload = function () {
+                frame.contentWindow.focus();
+                frame.contentWindow.print();
+            };
+            frame.src = urls.base + 'ticket/' + ticketId;
+        }
+
+        function stationName(station) {
+            return station === 'bar' ? texts.bar : texts.kitchen;
+        }
+
+        function quantityText(quantity) {
+            return String(Math.round(Math.abs(quantity) * 1000) / 1000).replace('.', ',');
+        }
+
+        function lineText(line) {
+            return (line.quantity < 0 ? texts.ticket_remove + ' ' : '') + quantityText(line.quantity) + ' × ' + line.name
+                + (line.detail ? ' · ' + line.detail : '') + (line.note ? ' — ' + line.note : '');
+        }
+
+        function clockTime(dateTime) {
+            return dateTime.substr(11, 5);
+        }
+
+        function ticketsPanel() {
+            const body = element('div', 'ts-tickets');
+            if (tickets.pending.length === 0) {
+                body.appendChild(element('p', 'ts-muted', texts.no_pending));
+            }
+            tickets.pending.forEach(function (ticket) {
+                const card = element('div', 'ts-ticket ts-ticket-' + ticket.station);
+                const head = element('div', 'ts-ticket-head');
+                head.append(
+                    element('span', '', ticket.table + ' · ' + stationName(ticket.station) + ' · ' + text('round', {round: ticket.round})),
+                    element('span', '', text('minutes', {minutes: minutesSince(ticket.createdAt)}))
+                );
+                card.append(head, element('div', 'ts-muted', ticket.waiter));
+                ticket.lines.forEach(function (line) {
+                    card.appendChild(element('div', 'ts-ticket-line' + (line.quantity < 0 ? ' ts-removed' : ''), lineText(line)));
+                });
+                const buttons = element('div', 'ts-ticket-actions');
+                const reprint = element('button', 'btn btn-default', texts.reprint);
+                reprint.type = 'button';
+                reprint.addEventListener('click', function () { printTicket(ticket.id); });
+                const done = element('button', 'btn btn-success', texts.ticket_done);
+                done.type = 'button';
+                done.addEventListener('click', function () {
+                    done.disabled = true;
+                    post('ticketDone', {ticket_id: ticket.id}).done(reload).fail(function () { reload(); });
+                });
+                buttons.append(reprint, done);
+                card.appendChild(buttons);
+                body.appendChild(card);
+            });
+
+            if (tickets.done.length > 0) {
+                body.appendChild(element('div', 'ts-section', texts.done_today));
+                if (tickets.average.count > 0) {
+                    body.appendChild(element('p', '', text('today_average', {minutes: tickets.average.minutes, count: tickets.average.count})));
+                }
+                tickets.done.forEach(function (ticket) {
+                    body.appendChild(element('div', 'ts-muted', ticket.table + ' · ' + stationName(ticket.station) + ' · ' + text('round', {round: ticket.round}) + ': '
+                        + text('ticket_times', {sent: clockTime(ticket.createdAt), done: clockTime(ticket.doneAt), minutes: ticket.minutes})));
+                });
+            }
+            show(texts.tickets, body);
+        }
+
+        root.querySelectorAll('[data-ts-print]').forEach(function (button) {
+            button.addEventListener('click', function () { printTicket(Number(button.dataset.tsPrint)); });
+        });
+
         const actions = {
+            tickets: ticketsPanel,
             edit: function () {
                 chooseStaff(text('who_manages'), staff.filter(function (person) { return person.role !== 'waiter'; }), function (person) {
                     askPin(text('pin_for', {name: person.name}), function (pin) {

@@ -8,14 +8,17 @@ use App\Models\Dinner_table;
 use App\Models\Employee;
 use App\Models\Sale;
 use App\Plugins\TableServicePlugin\Models\TableServiceLayout;
+use App\Plugins\TableServicePlugin\Models\TableServiceOrder;
 use App\Plugins\TableServicePlugin\Models\TableServicePin;
+use App\Plugins\TableServicePlugin\Models\TableServiceTicket;
+use App\Plugins\TableServicePlugin\Models\TableServiceTicketLine;
 use App\Plugins\TableServicePlugin\TableServicePlugin;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\ResponseInterface;
 
 /**
- * Opens tables from the map under the PIN of whoever takes them, and lets a manager, after
- * typing their PIN, change the map and the staff PINs.
+ * Opens tables from the map under the PIN of whoever takes them, lets a manager, after typing
+ * their PIN, change the map and the staff PINs, and prints and clears kitchen and bar tickets.
  */
 class TableServiceController extends Secure_Controller
 {
@@ -264,6 +267,38 @@ class TableServiceController extends Secure_Controller
         return $this->pins->setPin($employeeId, $pin)
             ? $this->response->setJSON(['success' => true])
             : $this->fail(lang('TableServicePlugin.save_failed'));
+    }
+
+    /**
+     * A ticket laid out for a narrow ticket printer; it prints itself when opened in the map's
+     * print frame.
+     */
+    public function getTicket(int $ticketId): string
+    {
+        $ticket = model(TableServiceTicket::class)->find($ticketId);
+        if ($ticket === null) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+
+        $openedAt = model(TableServiceOrder::class)->openedAt([(int) $ticket['sale_id']]);
+
+        return view('App\Plugins\TableServicePlugin\Views\ticket', [
+            'ticket'   => $ticket,
+            'lines'    => model(TableServiceTicketLine::class)->forTickets([$ticketId])[$ticketId] ?? [],
+            'openedAt' => $openedAt[(int) $ticket['sale_id']] ?? null,
+        ]);
+    }
+
+    /**
+     * Marks a ticket as out of its station, which stops its clock.
+     */
+    public function postTicketDone(): ResponseInterface
+    {
+        if (!model(TableServiceTicket::class)->markDone((int) $this->request->getPost('ticket_id'))) {
+            return $this->fail(lang('TableServicePlugin.ticket_not_found'), 404);
+        }
+
+        return $this->response->setJSON(['success' => true]);
     }
 
     /**

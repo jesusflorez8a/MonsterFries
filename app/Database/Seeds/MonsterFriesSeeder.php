@@ -75,6 +75,10 @@ class MonsterFriesSeeder extends Seeder
     // Tables are opened from a map on one shared register login, under each waiter's PIN.
     private const TABLE_SERVICE_PLUGIN = 'table_service';
 
+    // Drinks go out on the bar ticket; everything else on the kitchen ticket.
+    private const BAR_CATEGORIES = ['Bebidas', 'Granizados', 'Sodas'];
+    private const BUILD_STARTS = ['Base de papa'];
+
     // Tapping a salchipapa or the build-your-own base asks for the potato base.
     private const BASE_CATEGORY = 'Base';
     private const BASE_TRIGGERS = ['Salchipapas', 'Base de papa'];
@@ -190,7 +194,11 @@ class MonsterFriesSeeder extends Seeder
             throw new RuntimeException('Could not set up the product grid plugin.');
         }
 
-        if (!$pluginManager->enablePlugin(self::TABLE_SERVICE_PLUGIN)) {
+        if (!$pluginManager->enablePlugin(self::TABLE_SERVICE_PLUGIN)
+            || !$pluginManager->setSetting(self::TABLE_SERVICE_PLUGIN, 'bar_categories', json_encode(self::BAR_CATEGORIES, JSON_UNESCAPED_UNICODE))
+            || !$pluginManager->setSetting(self::TABLE_SERVICE_PLUGIN, 'option_category', self::BASE_CATEGORY)
+            || !$pluginManager->setSetting(self::TABLE_SERVICE_PLUGIN, 'build_category', self::BUILD_CATEGORY)
+            || !$pluginManager->setSetting(self::TABLE_SERVICE_PLUGIN, 'build_starts', json_encode(self::BUILD_STARTS, JSON_UNESCAPED_UNICODE))) {
             throw new RuntimeException('Could not set up the table map plugin.');
         }
         $this->seedPins($sede);
