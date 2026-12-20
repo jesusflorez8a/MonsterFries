@@ -723,6 +723,15 @@ $currency = [
             button.addEventListener('click', actions[button.dataset.tsAction]);
         });
 
+        // "Split the bill" from the order summary suspends the order and lands here.
+        const splitTableId = Number(sessionStorage.getItem('table_service_split_table'));
+        sessionStorage.removeItem('table_service_split_table');
+        const splitTable = tables.find(function (table) { return table.id === splitTableId; });
+        if (splitTable && splitTable.orders.length > 0) {
+            const latest = splitTable.orders.reduce(function (a, b) { return b.saleId > a.saleId ? b : a; });
+            splitOrder(latest, splitTable);
+        }
+
         if (editing) {
             const floor = document.getElementById('table_service_floor');
             floor.querySelectorAll('.ts-table').forEach(function (button) {
