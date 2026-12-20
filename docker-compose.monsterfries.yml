@@ -1,0 +1,103 @@
+# Monster Fries: one OSPOS installation per branch, each with its own database.
+#
+#   docker compose -f docker-compose.monsterfries.yml up -d
+#
+#   San Gil : http://sangil.localhost:8081
+#   Barbosa : http://barbosa.localhost:8082
+#
+# Each branch is served on its own host name so the browser keeps a separate login per branch.
+# The image (docker/monsterfries/Dockerfile) adds the Monster Fries theme and seeder to OSPOS;
+# after changing them, rebuild with: docker compose -f docker-compose.monsterfries.yml up -d --build
+#
+# First start of a branch: open it once in the browser so OSPOS writes its config as the web
+# user, then load the menu, settings and users (run spark as www-data so the web server can
+# still read the config files it creates):
+#
+#   docker compose -f docker-compose.monsterfries.yml exec -u www-data sangil php spark migrate -n App
+#   docker compose -f docker-compose.monsterfries.yml exec -u www-data sangil php spark db:seed MonsterFriesSeeder
+#
+# The seeder prints the generated initial passwords once; store them safely.
+
+name: monsterfries-sedes
+
+x-ospos: &ospos
+    build:
+        context: .
+        dockerfile: docker/monsterfries/Dockerfile
+    image: monsterfries-ospos:latest
+    restart: always
+    depends_on:
+        - mysql
+    networks:
+        - app_net
+    command: ["sh", "-c", "exec apache2-foreground"]
+
+x-ospos-env: &ospos-env
+    OSPOS_ENV_DIR: /run/ospos-config
+    OSPOS_ENV_GROUP: www-data
+    CI_ENVIRONMENT: production
+    FORCE_HTTPS: "false"
+    PHP_TIMEZONE: America/Bogota
+    MYSQL_USERNAME: admin
+    MYSQL_PASSWORD: pointofsale
+    MYSQL_HOST_NAME: mysql
+    THROTTLE_KEY: ${THROTTLE_KEY:-}
+
+services:
+    mysql:
+        image: ${OSPOS_DB_IMAGE:-mariadb:10.6}
+        restart: always
+        expose:
+            - "3306"
+        networks:
+            - app_net
+        volumes:
+            - mysql:/var/lib/mysql:rw
+            - ./docker/monsterfries/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+        environment:
+            - MYSQL_ROOT_PASSWORD=pointofsale
+            - MYSQL_USER=admin
+            - MYSQL_PASSWORD=pointofsale
+            - MARIADB_AUTO_UPGRADE=1
+
+    sangil:
+        <<: *ospos
+        ports:
+            - "8081:80"
+        volumes:
+            - type: bind
+              source: ./docker-config/sangil
+              target: /run/ospos-config
+            - uploads_sangil:/app/public/uploads
+            - logs_sangil:/app/writable/logs
+        environment:
+            <<: *ospos-env
+            ALLOWED_HOSTNAMES: sangil.localhost:8081
+            MYSQL_DB_NAME: ospos_sangil
+            MONSTER_FRIES_SEDE: san_gil
+
+    barbosa:
+        <<: *ospos
+        ports:
+            - "8082:80"
+        volumes:
+            - type: bind
+              source: ./docker-config/barbosa
+              target: /run/ospos-config
+            - uploads_barbosa:/app/public/uploads
+            - logs_barbosa:/app/writable/logs
+        environment:
+            <<: *ospos-env
+            ALLOWED_HOSTNAMES: barbosa.localhost:8082
+            MYSQL_DB_NAME: ospos_barbosa
+            MONSTER_FRIES_SEDE: barbosa
+
+volumes:
+    mysql:
+    uploads_sangil:
+    uploads_barbosa:
+    logs_sangil:
+    logs_barbosa:
+
+networks:
+    app_net:

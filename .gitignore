@@ -94,3 +94,6 @@ auth.json
 /build
 /.claude
 /CLAUDE.md
+
+# Monster Fries per-branch runtime config and initial credentials
+/docker-config/

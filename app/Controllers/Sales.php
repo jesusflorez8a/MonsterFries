@@ -774,6 +774,12 @@ class Sales extends Secure_Controller
         $data['show_stock_locations'] = $this->stock_location->showLocations('sales');
         $data['comments'] = $this->sale_lib->get_comment();
         $employeeId = $this->employee->get_logged_in_employee_info()->person_id;
+
+        // A resumed suspended order stays credited to the employee who took it, not to whoever charges it.
+        if ($saleId > 0 && (int) $this->sale->getSaleStatus($saleId) === SUSPENDED) {
+            $employeeId = (int) $this->sale->get_employee($saleId)->person_id;
+        }
+
         $employeeInfo = $this->employee->getInfo($employeeId);
         $data['employee'] = $employeeInfo->first_name . ' ' . mb_substr($employeeInfo->last_name, 0, 1);
 

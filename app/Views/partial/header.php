@@ -39,6 +39,8 @@ $request = Services::request();
         <!-- endinject -->
     <?php endif; ?>
 
+    <link rel="stylesheet" href="css/monsterfries.css">
+
     <?= view('partial/header_js') ?>
     <?= view('partial/lang_lines') ?>
 

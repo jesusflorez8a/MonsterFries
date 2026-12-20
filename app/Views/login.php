@@ -34,6 +34,7 @@ $request = Services::request();
     ?>
     <link rel="stylesheet" href="resources/bootswatch5/<?= esc($theme, 'attr') ?>/bootstrap.min.css">
     <link rel="stylesheet" href="css/login.css">
+    <link rel="stylesheet" href="css/monsterfries.css">
     <meta name="theme-color" content="#2c3e50">
 </head>
 

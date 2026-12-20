@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 330" role="img" aria-label="Monster Fries">
+  <title>Monster Fries</title>
+  <g stroke="#2b1600" stroke-width="5" stroke-linejoin="round">
+    <rect x="104" y="18" width="20" height="96" rx="4" fill="#ffc93c" transform="rotate(-12 114 66)"/>
+    <rect x="128" y="8" width="20" height="104" rx="4" fill="#ffb81c" transform="rotate(-5 138 60)"/>
+    <rect x="152" y="4" width="20" height="108" rx="4" fill="#ffc93c"/>
+    <rect x="176" y="8" width="20" height="104" rx="4" fill="#ffb81c" transform="rotate(5 186 60)"/>
+    <rect x="198" y="18" width="20" height="96" rx="4" fill="#ffc93c" transform="rotate(12 208 66)"/>
+    <path d="M92 86 L228 86 L212 196 Q160 208 108 196 Z" fill="#f2631d"/>
+    <path d="M92 86 L228 86 L224 106 L96 106 Z" fill="#d94e12"/>
+    <ellipse cx="137" cy="138" rx="17" ry="15" fill="#fff"/>
+    <ellipse cx="183" cy="138" rx="17" ry="15" fill="#fff"/>
+  </g>
+  <circle cx="141" cy="141" r="6" fill="#2b1600"/>
+  <circle cx="179" cy="141" r="6" fill="#2b1600"/>
+  <path d="M116 118 L154 128" stroke="#2b1600" stroke-width="7" stroke-linecap="round"/>
+  <path d="M204 118 L166 128" stroke="#2b1600" stroke-width="7" stroke-linecap="round"/>
+  <path d="M140 172 Q160 184 180 172" fill="none" stroke="#2b1600" stroke-width="6" stroke-linecap="round"/>
+  <g font-family="'Arial Black', 'Arial Rounded MT Bold', Impact, sans-serif" font-weight="900" text-anchor="middle"
+     fill="#ffb81c" stroke="#2b1600" stroke-width="9" stroke-linejoin="round" paint-order="stroke">
+    <text x="160" y="258" font-size="54" letter-spacing="1">MONSTER</text>
+    <text x="160" y="318" font-size="60" letter-spacing="4">FRIES</text>
+  </g>
+</svg>

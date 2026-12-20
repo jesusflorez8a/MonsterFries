@@ -139,6 +139,8 @@ helper('url');
         </div>
     <?= form_close() ?>
 
+    <?= pluginContent('sales_register_item_picker') ?>
+
 
     <!-- Sale Items List -->
 
@@ -355,7 +357,7 @@ helper('url');
                     ['class' => 'btn btn-danger btn-sm', 'id' => 'remove_customer_button', 'title' => lang('Common.remove') . ' ' . lang('Customers.customer')]
                 )
                 ?>
-            <?php } else { ?>
+            <?php } elseif (model(Employee::class)->has_grant('customers', session('person_id'))) { // Employees without the customers module sell without picking a customer ?>
                 <div class="form-group" id="select_customer">
                     <label id="customer_label" for="customer" class="control-label" style="margin-bottom: 1em; margin-top: -1em;">
                         <?= lang(ucfirst($controller_name) . '.select_customer') . esc(" $customer_required") ?>

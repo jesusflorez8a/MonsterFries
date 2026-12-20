@@ -583,10 +583,9 @@ class Sale_lib
         $total_units = 0.0;
 
         foreach ($this->get_cart() as $item) {
-            if ($item['stock_type'] == HAS_STOCK) {
-                $item_count++;
-                $total_units += $item['quantity'];
-            }
+            // Count every line, including items sold without stock tracking (e.g. prepared food).
+            $item_count++;
+            $total_units += $item['quantity'];
             $discount_amount = $this->get_item_discount($item['quantity'], $item['price'], $item['discount'], $item['discount_type']);
             $total_discount = bcadd($total_discount, $discount_amount);
 

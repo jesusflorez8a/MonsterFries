@@ -1,0 +1,378 @@
+/* Monster Fries theme: layered on top of the Bootswatch "flatly" theme and ospos.css. */
+
+:root {
+    --mf-green-900: #0f2e1b;
+    --mf-green-800: #16422a;
+    --mf-green-700: #1d5535;
+    --mf-green-100: #e3efe5;
+    --mf-yellow: #ffb81c;
+    --mf-yellow-dark: #e89e00;
+    --mf-orange: #f2631d;
+    --mf-cream: #f6eddc;
+    --mf-cream-dark: #eadcc2;
+    --mf-ink: #2b1600;
+    --mf-display: "Arial Black", "Arial Rounded MT Bold", Impact, sans-serif;
+}
+
+/* ---------- Main application (Bootstrap 3) ---------- */
+
+body {
+    background-color: var(--mf-cream);
+    background-image: radial-gradient(rgba(29, 85, 53, 0.08) 1.5px, transparent 1.5px);
+    background-size: 22px 22px;
+    color: var(--mf-ink);
+}
+
+.topbar {
+    background: var(--mf-green-900);
+    color: var(--mf-cream);
+}
+
+.topbar a,
+.topbar .btn-link {
+    color: var(--mf-yellow) !important;
+}
+
+.topbar .navbar-center strong {
+    font-family: var(--mf-display);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--mf-yellow);
+}
+
+.navbar-default {
+    background: var(--mf-green-800);
+    border: none;
+    border-bottom: 5px solid var(--mf-yellow);
+    box-shadow: 0 4px 12px rgba(15, 46, 27, 0.25);
+}
+
+.navbar-default .navbar-brand {
+    width: 190px;
+    height: 64px;
+    margin-top: 4px;
+    padding: 0;
+    font-size: 0;
+    background: url("../images/monsterfries/logo.svg") left center / contain no-repeat;
+}
+
+.navbar-default .navbar-nav > li > a {
+    color: var(--mf-cream);
+    border-radius: 12px;
+    margin: 6px 2px;
+    padding: 6px 8px;
+    transition: background-color 0.15s, transform 0.15s;
+}
+
+.navbar-default .navbar-nav > li > a:hover,
+.navbar-default .navbar-nav > li > a:focus {
+    color: #fff;
+    background-color: var(--mf-green-700);
+    transform: translateY(-2px);
+}
+
+.navbar-default .navbar-nav > .active > a,
+.navbar-default .navbar-nav > .active > a:hover,
+.navbar-default .navbar-nav > .active > a:focus {
+    color: var(--mf-ink);
+    background-color: var(--mf-yellow);
+    font-weight: bold;
+}
+
+.navbar-default .navbar-toggle {
+    border-color: var(--mf-yellow);
+}
+
+.navbar-default .navbar-toggle .icon-bar {
+    background-color: var(--mf-yellow);
+}
+
+h1,
+h2,
+h3,
+#page_title {
+    font-family: var(--mf-display);
+    color: var(--mf-green-800);
+}
+
+/* Home screen module tiles */
+#home_module_list,
+#office_module_list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 16px;
+}
+
+.module_item {
+    width: 130px;
+    text-align: center;
+    padding: 18px 8px 12px;
+    background: #fff;
+    border: 3px solid var(--mf-green-800);
+    border-radius: 18px;
+    box-shadow: 0 5px 0 var(--mf-green-800);
+    transition: transform 0.15s, box-shadow 0.15s;
+}
+
+.module_item:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 9px 0 var(--mf-green-800);
+}
+
+.module_item a {
+    color: var(--mf-green-800);
+    font-weight: bold;
+    text-decoration: none;
+}
+
+.module_item a + a {
+    margin-top: 8px;
+}
+
+/* Buttons */
+.btn {
+    border-radius: 10px;
+    font-weight: bold;
+}
+
+.btn-primary {
+    color: var(--mf-ink);
+    background-color: var(--mf-yellow);
+    border-color: var(--mf-yellow-dark);
+}
+
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary:active,
+.btn-primary.active {
+    color: var(--mf-ink);
+    background-color: var(--mf-yellow-dark);
+    border-color: var(--mf-yellow-dark);
+}
+
+.btn-info,
+.btn-success {
+    background-color: var(--mf-green-700);
+    border-color: var(--mf-green-800);
+}
+
+.btn-info:hover,
+.btn-info:focus,
+.btn-success:hover,
+.btn-success:focus {
+    background-color: var(--mf-green-800);
+    border-color: var(--mf-green-900);
+}
+
+.btn-warning {
+    background-color: var(--mf-orange);
+    border-color: #d94e12;
+}
+
+/* Forms */
+.form-control:focus {
+    border-color: var(--mf-yellow);
+    box-shadow: 0 0 0 3px rgba(255, 184, 28, 0.35);
+}
+
+/* Tables */
+.table > thead > tr > th,
+.fixed-table-container thead th {
+    background: var(--mf-green-800);
+    color: var(--mf-cream);
+    border-color: var(--mf-green-900) !important;
+}
+
+.table-striped > tbody > tr:nth-of-type(odd) {
+    background-color: var(--mf-green-100);
+}
+
+.table-hover > tbody > tr:hover {
+    background-color: #fff3d6;
+}
+
+/* Panels and dialogs */
+.panel,
+.well,
+.modal-content {
+    border-radius: 14px;
+    border-color: var(--mf-cream-dark);
+}
+
+.panel-heading,
+.modal-header {
+    background: var(--mf-green-800) !important;
+    color: var(--mf-cream) !important;
+    border-radius: 12px 12px 0 0;
+}
+
+.modal-header .close {
+    color: var(--mf-cream);
+    opacity: 0.9;
+}
+
+/* Sales register */
+#register_wrapper,
+#overall_sale {
+    background: #fff;
+    border: 3px solid var(--mf-green-800);
+    border-radius: 16px;
+    box-shadow: 0 5px 0 var(--mf-green-800);
+    padding: 12px;
+}
+
+#sale_totals tr:has(th[style*="font-size"]),
+#sale_totals .total-value,
+#register_wrapper .total {
+    color: var(--mf-green-800);
+}
+
+#sale_totals th,
+#sale_totals td {
+    font-weight: bold;
+}
+
+/* Product grid in the sales register */
+#menu_grid {
+    background: #fff;
+    border: 3px solid var(--mf-green-800);
+    border-radius: 16px;
+}
+
+#menu_grid .menu-grid-tab {
+    border-color: var(--mf-green-800);
+    color: var(--mf-green-800);
+    font-size: 14px;
+    padding: 8px 16px;
+}
+
+#menu_grid .menu-grid-tab.active {
+    background: var(--mf-yellow);
+    border-color: var(--mf-ink);
+    color: var(--mf-ink);
+}
+
+#menu_grid .menu-grid-heading {
+    font-family: var(--mf-display);
+    color: var(--mf-green-800);
+    text-transform: uppercase;
+}
+
+#menu_grid .menu-grid-tile {
+    border: 3px solid var(--mf-green-800);
+    border-radius: 16px;
+    background: var(--mf-cream);
+    box-shadow: 0 4px 0 var(--mf-green-800);
+}
+
+#menu_grid .menu-grid-tile:active,
+#menu_grid .menu-grid-tile.adding {
+    box-shadow: 0 1px 0 var(--mf-green-800);
+    transform: translateY(3px);
+}
+
+#menu_grid .menu-grid-tile.no-picture {
+    background: #fff;
+}
+
+#menu_grid .menu-grid-tile.no-picture .menu-grid-name {
+    color: var(--mf-green-800);
+}
+
+#menu_grid .menu-grid-name {
+    color: var(--mf-ink);
+}
+
+#menu_grid .menu-grid-price {
+    margin-top: 4px;
+    padding: 1px 10px;
+    border-radius: 999px;
+    background: var(--mf-yellow);
+    color: var(--mf-ink);
+    font-weight: bold;
+}
+
+.alert-info {
+    color: var(--mf-green-800);
+    background-color: #fff3d6;
+    border: 2px dashed var(--mf-yellow);
+    font-weight: bold;
+}
+
+/* Footer */
+#footer .jumbotron {
+    padding: 16px;
+    text-align: center;
+    font-size: 12px;
+    background: var(--mf-green-900);
+    color: var(--mf-cream);
+    border-top: 5px solid var(--mf-yellow);
+}
+
+#footer a {
+    color: var(--mf-yellow);
+}
+
+/* ---------- Login page (Bootstrap 5) ---------- */
+
+body.bg-secondary-subtle:has(#login-form) {
+    background-color: var(--mf-green-800) !important;
+    background-image: radial-gradient(rgba(255, 184, 28, 0.12) 2px, transparent 2px);
+    background-size: 26px 26px;
+}
+
+.container-login {
+    background: var(--mf-cream) !important;
+    border: 4px solid var(--mf-ink);
+    border-radius: 24px !important;
+    box-shadow: 0 10px 0 var(--mf-ink) !important;
+}
+
+.box-logo {
+    border-color: var(--mf-cream-dark) !important;
+}
+
+/* Without an uploaded company logo, show the Monster Fries logo instead of the default one. */
+.box-logo svg.logo {
+    display: none;
+}
+
+.box-logo:has(svg.logo)::before {
+    content: "";
+    width: 100%;
+    max-width: 260px;
+    aspect-ratio: 320 / 330;
+    background: url("../images/monsterfries/logo.svg") center / contain no-repeat;
+}
+
+#form-heading {
+    font-family: var(--mf-display);
+    color: var(--mf-green-800);
+}
+
+#login-form .form-control:focus {
+    border-color: var(--mf-yellow);
+    box-shadow: 0 0 0 0.25rem rgba(255, 184, 28, 0.35);
+}
+
+#login-form .btn-primary {
+    color: var(--mf-ink);
+    background-color: var(--mf-yellow);
+    border: 3px solid var(--mf-ink);
+    border-radius: 14px;
+    font-family: var(--mf-display);
+    letter-spacing: 1px;
+    box-shadow: 0 4px 0 var(--mf-ink);
+}
+
+#login-form .btn-primary:hover {
+    background-color: var(--mf-yellow-dark);
+    transform: translateY(1px);
+    box-shadow: 0 3px 0 var(--mf-ink);
+}
+
+body:has(#login-form) .footer {
+    background: var(--mf-cream) !important;
+    border: 3px solid var(--mf-ink);
+}

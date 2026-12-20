@@ -243,6 +243,7 @@ These hook points are currently defined in core views:
 | `view:sales_quote_buttons`    | `app/Views/sales/quote.php:55`          | `['saleId' => $sale_id_num]`      | Add buttons to the quote view                       |
 | `view:sales_work_order_buttons` | `app/Views/sales/work_order.php:57`   | `['saleId' => $sale_id_num]`      | Add buttons to the work order view                  |
 | `view:sales_register_buttons` | `app/Views/sales/register.php`          | *(none)*                          | Add UI controls to the register checkout area       |
+| `view:sales_register_item_picker` | `app/Views/sales/register.php`      | *(none)*                          | Add an item picker between the item search and the cart; add an item by putting its id in `#item` and submitting `#add_item_form` |
 | `view:item_form_plugin_fields` | `app/Views/items/form.php:61`          | `['item' => $item_info]`          | Add UI controls (e.g. checkboxes, inputs) to the item add/edit form — any number of plugins may hook this |
 | `view:item_form_dialog_buttons` | `app/Views/items/form.php:456`        | `['item' => $item_info]`          | Add buttons to the footer of the item dialog, left of the existing buttons (see "Dialog footer buttons") |
 | `view:item_csv_import_form_fields` | `app/Views/items/form_csv_import.php` | `[]` | Add controls to the items CSV import form; values are posted in `plugin_data` and arrive in the `item_saved` listener (`source = csv_import`) |
