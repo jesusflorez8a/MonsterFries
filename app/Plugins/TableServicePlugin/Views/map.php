@@ -359,8 +359,13 @@ $currency = [
             });
         }
 
+        // Orders are taken by waiters and managers; the owner only authorizes.
+        function orderTakers() {
+            return staff.filter(function (person) { return person.role !== 'owner'; });
+        }
+
         function openOrder(order) {
-            const people = staff
+            const people = orderTakers()
                 .filter(function (person) { return person.id === order.waiterId || person.role !== 'waiter'; })
                 .map(function (person) { return Object.assign({highlight: person.id === order.waiterId}, person); })
                 .sort(function (a, b) { return b.highlight - a.highlight; });
@@ -370,7 +375,7 @@ $currency = [
         }
 
         function newOrder(table) {
-            chooseStaff(text('who_takes'), staff, function (person) {
+            chooseStaff(text('who_takes'), orderTakers(), function (person) {
                 openWithPin(person, {table_id: table.id});
             });
         }

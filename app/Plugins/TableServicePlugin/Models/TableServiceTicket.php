@@ -68,6 +68,19 @@ class TableServiceTicket extends Model
         return $this->whereIn('ticket_id', $ticketIds)->orderBy('ticket_id', 'ASC')->findAll();
     }
 
+    /**
+     * @return list<int>
+     */
+    public function idsForSale(int $saleId): array
+    {
+        return array_map('intval', array_column($this->select('ticket_id')->where('sale_id', $saleId)->findAll(), 'ticket_id'));
+    }
+
+    public function deleteForSale(int $saleId): bool
+    {
+        return $this->where('sale_id', $saleId)->delete() !== false;
+    }
+
     public function markDone(int $ticketId): bool
     {
         $this->where('ticket_id', $ticketId)->where('done_at', null)->set('done_at', date('Y-m-d H:i:s'))->update();

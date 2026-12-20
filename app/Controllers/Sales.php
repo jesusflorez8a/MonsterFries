@@ -1726,6 +1726,7 @@ class Sales extends Secure_Controller
         if ($saleId === NEW_ENTRY || $saleId == '') {
             $this->sale_lib->remove_temp_items();
         } elseif ($this->sale->cancelSuspendedSale($saleId)) {
+            triggerPluginEvent('sale_canceled', (int) $saleId, decodePluginData($this->request->getPost('plugin_data')));
             $sale_type = $this->sale_lib->getSaleType();
 
             if ($this->config['dinner_table_enable']) {

@@ -220,16 +220,23 @@ class MonsterFriesSeeder extends Seeder
 
     /**
      * Gives everyone who takes or manages orders a PIN for the table map, except the shared
-     * register login.
+     * waiters' login, which is no person and takes no orders.
      */
     private function seedPins(array $sede): void
     {
         $pins = model(TableServicePin::class);
-        $sharedLogin = 'caja.' . $sede['slug'];
+        $sharedLogin = 'mesero.' . $sede['slug'];
 
         foreach ($this->db->table('employees')->select('person_id, username')->where('deleted', 0)->get()->getResultArray() as $employee) {
             $personId = (int) $employee['person_id'];
-            if ($employee['username'] === $sharedLogin || $pins->hasPin($personId)) {
+            if ($employee['username'] === $sharedLogin) {
+                if (!$pins->removePin($personId)) {
+                    throw new RuntimeException("Could not remove the PIN of {$sharedLogin}.");
+                }
+
+                continue;
+            }
+            if ($pins->hasPin($personId)) {
                 continue;
             }
 
@@ -463,9 +470,10 @@ class MonsterFriesSeeder extends Seeder
         }
 
         $this->saveEmployee($employee, NEW_ENTRY, 'admin.' . $sede['slug'], 'Administrador', $sede['name'], 'MF_ADMIN_PASSWORD', $adminGrants);
+        // The login the waiters' computer stays on; each waiter identifies with their PIN, from
+        // this login or the administrator's.
         $this->saveEmployee($employee, NEW_ENTRY, 'mesero.' . $sede['slug'], 'Mesero', $sede['name'], 'MF_MESERO_PASSWORD', $meseroGrants);
-        // The one login the shared register stays on; waiters identify themselves with their PIN.
-        $this->saveEmployee($employee, NEW_ENTRY, 'caja.' . $sede['slug'], 'Caja', $sede['name'], 'MF_CAJA_PASSWORD', $meseroGrants);
+        $this->retireEmployee('caja.' . $sede['slug']);
 
         // One login per waiter, so the employee reports show what each of them sold:
         // MF_MESEROS="Juan Pérez,Ana Gómez" creates juan.perez.sangil and ana.gomez.sangil.
@@ -477,6 +485,24 @@ class MonsterFriesSeeder extends Seeder
             }
 
             $this->saveEmployee($employee, NEW_ENTRY, $usernameBase . '.' . $sede['slug'], $nameParts[0], $nameParts[1] ?? '', null, $meseroGrants);
+        }
+    }
+
+    /**
+     * Turns off a login no longer used, the way OSPOS deletes an employee: it can be restored.
+     */
+    private function retireEmployee(string $username): void
+    {
+        $row = $this->db->table('employees')->select('person_id')->where('username', $username)->where('deleted', 0)->get()->getRowArray();
+        if ($row === null) {
+            return;
+        }
+
+        $this->db->transStart();
+        $this->db->table('grants')->where('person_id', (int) $row['person_id'])->delete();
+        $this->db->table('employees')->where('person_id', (int) $row['person_id'])->update(['deleted' => 1]);
+        if (!$this->db->transComplete()) {
+            throw new RuntimeException("Could not turn off the login {$username}.");
         }
     }
 

@@ -41,6 +41,11 @@ class TableServicePin extends Model
         return $row !== null && self::isValidPin($pin) && password_verify($pin, $row['pin_hash']);
     }
 
+    public function removePin(int $employeeId): bool
+    {
+        return $this->where('employee_id', $employeeId)->delete() !== false;
+    }
+
     public function hasPin(int $employeeId): bool
     {
         return $this->find($employeeId) !== null;

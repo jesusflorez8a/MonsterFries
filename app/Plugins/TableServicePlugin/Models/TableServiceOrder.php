@@ -30,6 +30,11 @@ class TableServiceOrder extends Model
         return $this->find($saleId) === null || $this->update($saleId, ['closed_at' => date('Y-m-d H:i:s')]);
     }
 
+    public function deleteForSale(int $saleId): bool
+    {
+        return $this->where('sale_id', $saleId)->delete() !== false;
+    }
+
     /**
      * @param list<int> $saleIds
      *

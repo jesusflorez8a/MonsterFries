@@ -64,6 +64,7 @@ class TableServicePlugin extends BasePlugin
         Events::on('view:sales_register_item_picker', $this->renderMap(...));
         Events::on('sale_suspended', $this->onSaleSuspended(...));
         Events::on('sale_completed', $this->onSaleCompleted(...));
+        Events::on('sale_canceled', $this->onSaleCanceled(...));
     }
 
     public function getConfigView(): ?string
@@ -149,6 +150,41 @@ class TableServicePlugin extends BasePlugin
         $this->recordTip($saleId);
         model(TableServiceOrder::class)->recordClosed($saleId);
         self::endOrder();
+    }
+
+    /**
+     * A canceled order leaves no tickets behind: none pending in the kitchen or bar, none
+     * waiting to print, and no record of what was sent.
+     */
+    public function onSaleCanceled(int $saleId, array $pluginData = []): void
+    {
+        $ticket = model(TableServiceTicket::class);
+        $ticketIds = $ticket->idsForSale($saleId);
+        $printIds = array_map('intval', (array) session(self::SESSION_PRINT));
+        session()->set(self::SESSION_PRINT, array_values(array_diff($printIds, $ticketIds)));
+        self::endOrder();
+
+        try {
+            if (!$ticket->db->transBegin()) {
+                log_message('error', "Could not start removing the tickets of canceled sale {$saleId}.");
+
+                return;
+            }
+
+            if ($ticket->deleteForSale($saleId)
+                && model(TableServiceTicketLine::class)->deleteForSale($saleId)
+                && model(TableServiceOrder::class)->deleteForSale($saleId)
+                && $ticket->db->transStatus()
+                && $ticket->db->transCommit()) {
+                return;
+            }
+
+            $ticket->db->transRollback();
+            log_message('error', "Could not remove the tickets of canceled sale {$saleId}.");
+        } catch (Throwable $e) {
+            $ticket->db->transRollback();
+            log_message('error', "Could not remove the tickets of canceled sale {$saleId}: " . $e->getMessage());
+        }
     }
 
     /**

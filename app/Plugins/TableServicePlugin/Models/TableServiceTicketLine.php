@@ -15,6 +15,11 @@ class TableServiceTicketLine extends Model
     protected $returnType    = 'array';
     protected $allowedFields = ['ticket_id', 'sale_id', 'station', 'unit_key', 'name', 'detail', 'note', 'quantity'];
 
+    public function deleteForSale(int $saleId): bool
+    {
+        return $this->where('sale_id', $saleId)->delete() !== false;
+    }
+
     /**
      * @param list<array{key: string, name: string, detail: string, note: string, quantity: float}> $units
      */
