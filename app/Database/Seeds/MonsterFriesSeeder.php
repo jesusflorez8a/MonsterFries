@@ -5,7 +5,10 @@ namespace App\Database\Seeds;
 use App\Models\Appconfig;
 use App\Models\Dinner_table;
 use App\Models\Employee;
+use App\Models\Inventory;
 use App\Models\Item;
+use App\Models\Item_kit;
+use App\Models\Item_kit_items;
 use App\Models\Item_quantity;
 use App\Models\Stock_location;
 use App\Plugins\TableServicePlugin\Models\TableServicePin;
@@ -99,6 +102,88 @@ class MonsterFriesSeeder extends Seeder
     private const ONE_LINE_PER_UNIT_CATEGORIES = ['Salchipapas', 'Base', 'Ármala a tu gusto'];
 
     // Dish photos bundled with the image, named after the item (e.g. combo-monstrico.jpg).
+    /**
+     * Ingredients are stocked in portions and kept out of the grid. Costs and starting stock
+     * are placeholders for testing until the restaurant enters its real numbers.
+     */
+    private const INGREDIENT_CATEGORY = 'Ingredientes';
+    private const INGREDIENT_STOCK = 100;
+    private const INGREDIENT_REORDER_LEVEL = 20;
+    private const INGREDIENTS = [
+        'Porción papa francesa'         => 1500,
+        'Porción papa criolla'          => 1800,
+        'Porción salchicha'             => 1200,
+        'Porción salchicha ranchera'    => 2500,
+        'Porción tocineta'              => 1500,
+        'Porción chorizo'               => 1500,
+        'Porción pollo desmechado'      => 2500,
+        'Porción pulled pork'           => 2800,
+        'Porción carne en trozos'       => 2800,
+        'Porción pechuga en trozos'     => 2500,
+        'Porción chicharrón carnudo'    => 3500,
+        'Porción costillas bbq'         => 3500,
+        'Porción nuggets de pollo'      => 2500,
+        'Porción carne desmechada'      => 2800,
+        'Porción huevitos de codorniz'  => 1200,
+        'Porción queso gratinado'       => 1500,
+        'Porción guacamole'             => 1800,
+        'Porción pico de gallo'         => 500,
+        'Porción maíz dulce'            => 800,
+        'Porción tostacos'              => 700,
+        'Porción maduritos'             => 1000,
+        'Porción papa ripio'            => 600,
+        'Porción cebolla grillé'        => 600,
+        'Porción sour cream'            => 800,
+        'Porción salsas de la casa'     => 500,
+        'Porción limón'                 => 200,
+        'Jugo en caja'                  => 1500,
+        'Juguete sorpresa'              => 2000,
+    ];
+
+    /**
+     * One kit per dish, named like it, listing the portions it uses. The potato comes from the
+     * potato line picked with each dish, so dishes list everything but the potato.
+     */
+    private const RECIPES = [
+        'CHILIMONSTER'              => ['Porción salsas de la casa' => 1, 'Porción salchicha' => 1, 'Porción carne desmechada' => 1, 'Porción guacamole' => 1, 'Porción pico de gallo' => 1, 'Porción tostacos' => 1],
+        'CAMPIMONSTER'              => ['Porción salsas de la casa' => 1, 'Porción salchicha' => 1, 'Porción queso gratinado' => 1, 'Porción pulled pork' => 1, 'Porción maduritos' => 1],
+        'COSTIMONSTER'              => ['Porción salsas de la casa' => 1, 'Porción salchicha' => 1, 'Porción queso gratinado' => 1, 'Porción tocineta' => 1, 'Porción costillas bbq' => 1],
+        'CHICKENMONSTER'            => ['Porción salsas de la casa' => 1, 'Porción chorizo' => 1, 'Porción queso gratinado' => 1, 'Porción pollo desmechado' => 1, 'Porción papa ripio' => 1, 'Porción maíz dulce' => 1],
+        'COMBO MONSTRICO'           => ['Porción salsas de la casa' => 1, 'Porción queso gratinado' => 1, 'Porción salchicha' => 1, 'Porción nuggets de pollo' => 1, 'Jugo en caja' => 1, 'Juguete sorpresa' => 1],
+        'FILIMONSTER'               => ['Porción chorizo' => 2, 'Porción pulled pork' => 2, 'Porción chicharrón carnudo' => 2, 'Porción pechuga en trozos' => 2, 'Porción costillas bbq' => 2, 'Porción huevitos de codorniz' => 2],
+        'MONSTERGIL'                => ['Porción salchicha' => 1, 'Porción queso gratinado' => 1, 'Porción carne en trozos' => 1, 'Porción pechuga en trozos' => 1, 'Porción cebolla grillé' => 1, 'Porción huevitos de codorniz' => 1],
+        'PORKIMONSTER'              => ['Porción salsas de la casa' => 1, 'Porción salchicha' => 1, 'Porción queso gratinado' => 1, 'Porción chicharrón carnudo' => 1, 'Porción guacamole' => 1, 'Porción limón' => 1],
+        'CHORIMONSTER'              => ['Porción salsas de la casa' => 1, 'Porción queso gratinado' => 1, 'Porción salchicha' => 1, 'Porción chorizo' => 1],
+        'Base papa criolla'         => ['Porción papa criolla' => 1],
+        'Base papa francesa'        => ['Porción papa francesa' => 1],
+        'Base de papa'              => ['Porción salsas de la casa' => 1],
+        'Salchicha'                 => ['Porción salchicha' => 1],
+        'Salchicha ranchera'        => ['Porción salchicha ranchera' => 1],
+        'Tocineta'                  => ['Porción tocineta' => 1],
+        'Chorizo'                   => ['Porción chorizo' => 1],
+        'Pollo desmechado'          => ['Porción pollo desmechado' => 1],
+        'Pulled Pork'               => ['Porción pulled pork' => 1],
+        'Morrongo'                  => ['Porción carne en trozos' => 1, 'Porción pechuga en trozos' => 1, 'Porción cebolla grillé' => 1],
+        'Carne en trozos'           => ['Porción carne en trozos' => 1],
+        'Pechuga en trozos'         => ['Porción pechuga en trozos' => 1],
+        'Chicharrón carnudo'        => ['Porción chicharrón carnudo' => 1],
+        'Costillas de cerdo en bbq' => ['Porción costillas bbq' => 1],
+        'Nuggets de pollo'          => ['Porción nuggets de pollo' => 1],
+        'Carne desmechada'          => ['Porción carne desmechada' => 1],
+        'Huevitos de codorniz'      => ['Porción huevitos de codorniz' => 1],
+        'Queso gratinado'           => ['Porción queso gratinado' => 1],
+        'Guacamole'                 => ['Porción guacamole' => 1],
+        'Pico de gallo'             => ['Porción pico de gallo' => 1],
+        'Maíz dulce'                => ['Porción maíz dulce' => 1],
+        'Tostacos'                  => ['Porción tostacos' => 1],
+        'Maduritos'                 => ['Porción maduritos' => 1],
+        'Papa ripio'                => ['Porción papa ripio' => 1],
+        'Cebolla grillé'            => ['Porción cebolla grillé' => 1],
+        'Sour Cream'                => ['Porción sour cream' => 1],
+        'Salsa x3'                  => ['Porción salsas de la casa' => 3],
+        'Limón'                     => ['Porción limón' => 1],
+    ];
+
     private const PICTURES_SOURCE = 'images/monsterfries/menu/';
     private const PICTURES_TARGET = 'uploads/item_pics/';
 
@@ -189,6 +274,8 @@ class MonsterFriesSeeder extends Seeder
         $this->seedSettings($sede);
         $this->seedMenu($locationId);
         $this->seedTipItem($locationId);
+        $this->seedIngredients($locationId);
+        $this->seedRecipes();
         $this->seedPictures();
         $this->seedLineSplitting();
         $this->seedTables();
@@ -200,7 +287,7 @@ class MonsterFriesSeeder extends Seeder
             || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'choice_triggers', json_encode(self::BASE_TRIGGERS, JSON_UNESCAPED_UNICODE))
             || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'build_category', self::BUILD_CATEGORY)
             || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'show_open_orders', '0')
-            || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'hidden_categories', json_encode([self::TIP_CATEGORY], JSON_UNESCAPED_UNICODE))) {
+            || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'hidden_categories', json_encode([self::TIP_CATEGORY, self::INGREDIENT_CATEGORY], JSON_UNESCAPED_UNICODE))) {
             throw new RuntimeException('Could not set up the product grid plugin.');
         }
 
@@ -284,6 +371,102 @@ class MonsterFriesSeeder extends Seeder
     /**
      * The voluntary tip, a priceless line the cashier sets when charging. It has no taxes.
      */
+    /**
+     * Creates the missing ingredients with the placeholder stock. Ingredients already there
+     * keep their stock and cost, which the restaurant manages from Items and Receivings.
+     */
+    private function seedIngredients(int $locationId): void
+    {
+        $item = model(Item::class);
+        $itemQuantity = model(Item_quantity::class);
+        $inventory = model(Inventory::class);
+
+        foreach (self::INGREDIENTS as $name => $cost) {
+            if ($this->itemId($name) !== null) {
+                continue;
+            }
+
+            $itemData = [
+                'name'                  => $name,
+                'category'              => self::INGREDIENT_CATEGORY,
+                'description'           => '',
+                'cost_price'            => number_format($cost, 2, '.', ''),
+                'unit_price'            => '0.00',
+                'reorder_level'         => self::INGREDIENT_REORDER_LEVEL,
+                'allow_alt_description' => 0,
+                'is_serialized'         => 0,
+                'stock_type'            => HAS_STOCK,
+                'item_type'             => ITEM,
+            ];
+            if (!$item->save_value($itemData)) {
+                throw new RuntimeException("Could not save ingredient {$name}.");
+            }
+
+            $itemQuantity->save_value(
+                ['item_id' => $itemData['item_id'], 'location_id' => $locationId, 'quantity' => self::INGREDIENT_STOCK],
+                $itemData['item_id'],
+                $locationId
+            );
+            $inventory->insert([
+                'trans_date'      => date('Y-m-d H:i:s'),
+                'trans_items'     => $itemData['item_id'],
+                'trans_user'      => 1,
+                'trans_location'  => $locationId,
+                'trans_comment'   => 'Existencia inicial de prueba',
+                'trans_inventory' => self::INGREDIENT_STOCK,
+            ], false);
+        }
+    }
+
+    /**
+     * Gives each dish without a kit its recipe. Kits edited later in Item Kits are kept.
+     */
+    private function seedRecipes(): void
+    {
+        $itemKit = model(Item_kit::class);
+        $itemKitItems = model(Item_kit_items::class);
+
+        foreach (self::RECIPES as $dish => $portions) {
+            $dishId = $this->itemId($dish);
+            if ($dishId === null || $itemKit->builder()->where('item_id', $dishId)->countAllResults() > 0) {
+                continue;
+            }
+
+            $kitData = [
+                'name'              => $dish,
+                'description'       => 'Receta',
+                'item_id'           => $dishId,
+                'kit_discount'      => '0.00',
+                'kit_discount_type' => PERCENT,
+                'price_option'      => PRICE_ALL,
+                'print_option'      => PRINT_ALL,
+            ];
+            if (!$itemKit->save_value($kitData)) {
+                throw new RuntimeException("Could not save the recipe of {$dish}.");
+            }
+
+            $kitItems = [];
+            $sequence = 0;
+            foreach ($portions as $ingredient => $quantity) {
+                $ingredientId = $this->itemId($ingredient);
+                if ($ingredientId === null) {
+                    throw new RuntimeException("Unknown ingredient {$ingredient} in the recipe of {$dish}.");
+                }
+                $kitItems[] = ['item_id' => $ingredientId, 'quantity' => $quantity, 'kit_sequence' => $sequence++];
+            }
+            if (!$itemKitItems->save_value($kitItems, (int) $kitData['item_kit_id'])) {
+                throw new RuntimeException("Could not save the ingredients of {$dish}.");
+            }
+        }
+    }
+
+    private function itemId(string $name): ?int
+    {
+        $row = $this->db->table('items')->select('item_id')->where('name', $name)->where('deleted', 0)->get()->getRow();
+
+        return $row === null ? null : (int) $row->item_id;
+    }
+
     private function seedTipItem(int $locationId): void
     {
         if ($this->db->table('items')->where('name', self::TIP_ITEM)->where('deleted', 0)->countAllResults() > 0) {

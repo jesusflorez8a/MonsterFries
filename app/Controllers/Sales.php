@@ -1538,6 +1538,11 @@ class Sales extends Secure_Controller
         }
         $saleIds = $saleId === NEW_ENTRY ? $this->request->getPost('ids', FILTER_SANITIZE_NUMBER_INT) : [$saleId];
         if ($this->sale->delete_list($saleIds, $employeeId, $updateInventory)) {
+            $pluginData = decodePluginData($this->request->getPost('plugin_data'));
+            foreach ($saleIds as $deletedId) {
+                triggerPluginEvent('sale_deleted', (int) $deletedId, $updateInventory, $pluginData);
+            }
+
             return $this->response->setJSON([
                 'success' => true,
                 'message' => lang('Sales.successfully_deleted') . ' ' . count($saleIds) . ' ' . lang('Sales.one_or_multiple'),

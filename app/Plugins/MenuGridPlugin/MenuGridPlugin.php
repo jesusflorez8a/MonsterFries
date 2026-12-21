@@ -5,7 +5,11 @@ namespace App\Plugins\MenuGridPlugin;
 use App\Libraries\Plugins\BasePlugin;
 use App\Models\Dinner_table;
 use App\Models\Employee;
+use App\Models\Inventory;
 use App\Models\Item;
+use App\Models\Item_kit;
+use App\Models\Item_kit_items;
+use App\Models\Item_quantity;
 use App\Models\Sale;
 use CodeIgniter\Events\Events;
 
@@ -41,6 +45,150 @@ class MenuGridPlugin extends BasePlugin
     {
         Events::on('view:sales_register_item_picker', $this->renderPicker(...));
         Events::on('view:sales_register_summary', $this->renderSummary(...));
+        Events::on('sale_completed', $this->onSaleCompleted(...));
+        Events::on('sale_deleted', $this->onSaleDeleted(...));
+    }
+
+    private static function recipeComment(int $saleId): string
+    {
+        return 'POS ' . $saleId . ' (receta)';
+    }
+
+    private static function recipeReturnComment(int $saleId): string
+    {
+        return 'Anulación POS ' . $saleId . ' (receta)';
+    }
+
+    /**
+     * Voiding a completed sale returns the ingredients its recipes took, once.
+     */
+    public function onSaleDeleted(int $saleId, bool $updateInventory = true, array $pluginData = []): void
+    {
+        if (!$updateInventory) {
+            return;
+        }
+
+        $inventory = model(Inventory::class);
+        $alreadyReturned = $inventory->builder()->where('trans_comment', self::recipeReturnComment($saleId))->countAllResults() > 0;
+        if ($alreadyReturned) {
+            return;
+        }
+
+        $taken = $inventory->builder()
+            ->select('trans_items, trans_location, SUM(trans_inventory) AS quantity')
+            ->where('trans_comment', self::recipeComment($saleId))
+            ->groupBy(['trans_items', 'trans_location'])
+            ->get()
+            ->getResultArray();
+
+        $usage = [];
+        foreach ($taken as $row) {
+            $usage[] = ['item_id' => (int) $row['trans_items'], 'location_id' => (int) $row['trans_location'], 'quantity' => -(float) $row['quantity']];
+        }
+
+        $this->moveStock($usage, self::recipeReturnComment($saleId), "returning the ingredients of voided sale {$saleId}");
+    }
+
+    /**
+     * Items sold from the grid carry no stock of their own; an item kit linked to a sold item
+     * is its recipe, and completing the sale takes the recipe's stocked ingredients out of
+     * the location the item was sold from.
+     */
+    public function onSaleCompleted(int $saleId, int $saleType = 0, array $pluginData = []): void
+    {
+        $lines = model(Sale::class)->get_sale_items_ordered($saleId)->getResultArray();
+        $itemIds = array_values(array_unique(array_map('intval', array_column($lines, 'item_id'))));
+        if ($itemIds === []) {
+            return;
+        }
+
+        $itemKitItems = model(Item_kit_items::class);
+        $recipes = [];
+        $kits = model(Item_kit::class)->builder()->select('item_kit_id, item_id')->whereIn('item_id', $itemIds)->get()->getResultArray();
+        foreach ($kits as $kit) {
+            $recipes[(int) $kit['item_id']] = array_filter(
+                $itemKitItems->get_info((int) $kit['item_kit_id']),
+                static fn (array $component): bool => (int) $component['stock_type'] === HAS_STOCK
+            );
+        }
+
+        $taken = array_map(static function (array $use): array {
+            $use['quantity'] = -$use['quantity'];
+
+            return $use;
+        }, self::ingredientUsage($lines, $recipes));
+
+        $this->moveStock($taken, self::recipeComment($saleId), "taking the ingredients of sale {$saleId} out of stock");
+    }
+
+    /**
+     * Applies stock changes (negative to take out) with one inventory row each, all or none.
+     *
+     * @param list<array{item_id: int, location_id: int, quantity: float}> $changes
+     */
+    private function moveStock(array $changes, string $comment, string $what): void
+    {
+        if ($changes === []) {
+            return;
+        }
+
+        $inventory = model(Inventory::class);
+        $itemQuantity = model(Item_quantity::class);
+        $employeeId = (int) session('person_id');
+
+        if (!$inventory->db->transBegin()) {
+            log_message('error', "Could not start {$what}.");
+
+            return;
+        }
+
+        $success = true;
+        foreach ($changes as $change) {
+            $success = $success
+                && $itemQuantity->changeQuantity($change['item_id'], $change['location_id'], $change['quantity'])
+                && $inventory->insert([
+                    'trans_date'      => date('Y-m-d H:i:s'),
+                    'trans_items'     => $change['item_id'],
+                    'trans_user'      => $employeeId,
+                    'trans_location'  => $change['location_id'],
+                    'trans_comment'   => $comment,
+                    'trans_inventory' => $change['quantity'],
+                ], false) !== false;
+        }
+
+        if ($success && $inventory->db->transStatus()) {
+            $inventory->db->transCommit();
+        } else {
+            $inventory->db->transRollback();
+            log_message('error', "Failed {$what}.");
+        }
+    }
+
+    /**
+     * Adds up the ingredients the sold lines use, by location.
+     *
+     * @param array<int, array<string, mixed>> $lines   sale lines with item_id, quantity_purchased and item_location
+     * @param array<int, array<int, array<string, mixed>>> $recipes components with item_id and quantity, by sold item id
+     *
+     * @return list<array{item_id: int, location_id: int, quantity: float}>
+     */
+    public static function ingredientUsage(array $lines, array $recipes): array
+    {
+        $usage = [];
+        foreach ($lines as $line) {
+            $soldId = (int) $line['item_id'];
+            if (!isset($recipes[$soldId])) {
+                continue;
+            }
+            $locationId = (int) $line['item_location'];
+            foreach ($recipes[$soldId] as $component) {
+                $key = $locationId . ':' . (int) $component['item_id'];
+                $usage[$key] ??= ['item_id' => (int) $component['item_id'], 'location_id' => $locationId, 'quantity' => 0.0];
+                $usage[$key]['quantity'] += (float) $component['quantity'] * (float) $line['quantity_purchased'];
+            }
+        }
+
+        return array_values(array_filter($usage, static fn (array $use): bool => $use['quantity'] !== 0.0));
     }
 
     public function getConfigView(): ?string

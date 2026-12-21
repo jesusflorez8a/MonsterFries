@@ -19,6 +19,33 @@ class MenuGridPluginTest extends CIUnitTestCase
         ];
     }
 
+    public function testIngredientUsage_AcceptsRecipesTimesQuantityByLocation(): void
+    {
+        $lines = [
+            ['item_id' => '10', 'quantity_purchased' => '2.000', 'item_location' => '1'],
+            ['item_id' => '11', 'quantity_purchased' => '1.000', 'item_location' => '1'],
+            ['item_id' => '10', 'quantity_purchased' => '1.000', 'item_location' => '2'],
+        ];
+        $recipes = [
+            10 => [['item_id' => '50', 'quantity' => '1.000'], ['item_id' => '51', 'quantity' => '0.500']],
+            11 => [['item_id' => '50', 'quantity' => '3.000']],
+        ];
+
+        $this->assertSame([
+            ['item_id' => 50, 'location_id' => 1, 'quantity' => 5.0],
+            ['item_id' => 51, 'location_id' => 1, 'quantity' => 1.0],
+            ['item_id' => 50, 'location_id' => 2, 'quantity' => 1.0],
+            ['item_id' => 51, 'location_id' => 2, 'quantity' => 0.5],
+        ], MenuGridPlugin::ingredientUsage($lines, $recipes));
+    }
+
+    public function testIngredientUsage_RejectsItemsWithoutRecipe(): void
+    {
+        $lines = [['item_id' => '12', 'quantity_purchased' => '1.000', 'item_location' => '1']];
+
+        $this->assertSame([], MenuGridPlugin::ingredientUsage($lines, [10 => [['item_id' => '50', 'quantity' => '1.000']]]));
+    }
+
     public function testGroupItems_KeepsCreationOrderOfCategoriesAndItems(): void
     {
         $items = [

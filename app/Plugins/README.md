@@ -143,6 +143,7 @@ OSPOS fires these events that plugins can listen to:
 | `sale_completed`      | `int $saleIdNum, int $saleType, array $pluginData = []`           | Sale finalized (non-return sales only): receipt rendered, or invoice-mode sale saved as completed (`$saleType = SALE_TYPE_INVOICE`) |
 | `sale_suspended`      | `int $saleId, ?int $dinnerTableId, array $pluginData = []`        | Sale suspended (new or already suspended), before the register is cleared |
 | `sale_canceled`       | `int $saleId, array $pluginData = []`                             | Suspended sale canceled from the register, before the register is cleared |
+| `sale_deleted`        | `int $saleId, bool $updateInventory, array $pluginData = []`      | Sale deleted (voided) from the sales list, after its status is set to canceled; `$updateInventory` says whether its stock was returned |
 | `return_completed`    | `int $returnSaleId, int $originalSaleId, array $pluginData = []`  | Return finalized — fired instead of `sale_completed` when mode is return. `$originalSaleId` is the sale being returned against; `0` if the return was not initiated via `return_entire_sale()` |
 | `receiving_completed` | `int $receivingId, string $mode, array $pluginData = []`          | Receiving finalized and items added to inventory        |
 
