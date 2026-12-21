@@ -138,6 +138,29 @@ class MonsterFriesSeeder extends Seeder
         'Porción limón'                 => 200,
         'Jugo en caja'                  => 1500,
         'Juguete sorpresa'              => 2000,
+        'Porción pulpa de maracuyá'     => 1200,
+        'Porción pulpa de mango'        => 1200,
+        'Porción pulpa frutos tropicales' => 1300,
+        'Porción pulpa frutos amarillos' => 1300,
+        'Porción jarabe soda de verano' => 900,
+        'Porción hielo'                 => 200,
+    ];
+
+    /**
+     * Drinks sold as they come are stocked by the unit, so selling one takes it out of stock
+     * and voiding the sale puts it back. Costs and starting stock are placeholders.
+     */
+    private const BOTTLED_STOCK = 48;
+    private const BOTTLED_REORDER_LEVEL = 12;
+    private const BOTTLED = [
+        'Coca Cola 400'     => 2500,
+        'Coca Cola Zero'    => 2500,
+        'Sprite 400'        => 2300,
+        'Cuatro 400'        => 2300,
+        'Soda Bretaña'      => 2000,
+        'Agua sin gas'      => 1500,
+        'Quatro 1.5Lt'      => 5000,
+        'Coca Cola 1.5 Lt'  => 5500,
     ];
 
     /**
@@ -182,6 +205,14 @@ class MonsterFriesSeeder extends Seeder
         'Sour Cream'                => ['Porción sour cream' => 1],
         'Salsa x3'                  => ['Porción salsas de la casa' => 3],
         'Limón'                     => ['Porción limón' => 1],
+        'Granizado Maracumango'     => ['Porción pulpa de maracuyá' => 1, 'Porción pulpa de mango' => 1, 'Porción hielo' => 1],
+        'Granizado Frutos tropicales' => ['Porción pulpa frutos tropicales' => 1, 'Porción hielo' => 1],
+        'Granizado Maracuyá'        => ['Porción pulpa de maracuyá' => 1, 'Porción hielo' => 1],
+        'Granizado de limón'        => ['Porción limón' => 2, 'Porción hielo' => 1],
+        'Soda de verano'            => ['Soda Bretaña' => 1, 'Porción jarabe soda de verano' => 1, 'Porción hielo' => 1],
+        'Soda frutos amarillos'     => ['Soda Bretaña' => 1, 'Porción pulpa frutos amarillos' => 1, 'Porción hielo' => 1],
+        'Soda con limón'            => ['Soda Bretaña' => 1, 'Porción limón' => 1],
+        'Zumo de limón'             => ['Porción limón' => 2],
     ];
 
     private const PICTURES_SOURCE = 'images/monsterfries/menu/';
@@ -275,6 +306,7 @@ class MonsterFriesSeeder extends Seeder
         $this->seedMenu($locationId);
         $this->seedTipItem($locationId);
         $this->seedIngredients($locationId);
+        $this->seedBottled($locationId);
         $this->seedRecipes();
         $this->seedPictures();
         $this->seedLineSplitting();
@@ -414,6 +446,42 @@ class MonsterFriesSeeder extends Seeder
                 'trans_location'  => $locationId,
                 'trans_comment'   => 'Existencia inicial de prueba',
                 'trans_inventory' => self::INGREDIENT_STOCK,
+            ], false);
+        }
+    }
+
+    /**
+     * Starts stocking the bottled drinks that have never been stocked. A drink the restaurant
+     * already counted, or set back to unstocked after counting, is left alone.
+     */
+    private function seedBottled(int $locationId): void
+    {
+        $itemQuantity = model(Item_quantity::class);
+        $inventory = model(Inventory::class);
+
+        foreach (self::BOTTLED as $name => $cost) {
+            $itemId = $this->itemId($name);
+            if ($itemId === null || $inventory->builder()->where('trans_items', $itemId)->countAllResults() > 0) {
+                continue;
+            }
+
+            $this->db->table('items')->where('item_id', $itemId)->update([
+                'stock_type'    => HAS_STOCK,
+                'cost_price'    => number_format($cost, 2, '.', ''),
+                'reorder_level' => self::BOTTLED_REORDER_LEVEL,
+            ]);
+            $itemQuantity->save_value(
+                ['item_id' => $itemId, 'location_id' => $locationId, 'quantity' => self::BOTTLED_STOCK],
+                $itemId,
+                $locationId
+            );
+            $inventory->insert([
+                'trans_date'      => date('Y-m-d H:i:s'),
+                'trans_items'     => $itemId,
+                'trans_user'      => 1,
+                'trans_location'  => $locationId,
+                'trans_comment'   => 'Existencia inicial de prueba',
+                'trans_inventory' => self::BOTTLED_STOCK,
             ], false);
         }
     }
