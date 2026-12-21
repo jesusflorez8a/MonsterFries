@@ -144,6 +144,7 @@ OSPOS fires these events that plugins can listen to:
 | `sale_suspended`      | `int $saleId, ?int $dinnerTableId, array $pluginData = []`        | Sale suspended (new or already suspended), before the register is cleared |
 | `sale_canceled`       | `int $saleId, array $pluginData = []`                             | Suspended sale canceled from the register, before the register is cleared |
 | `sale_deleted`        | `int $saleId, bool $updateInventory, array $pluginData = []`      | Sale deleted (voided) from the sales list, after its status is set to canceled; `$updateInventory` says whether its stock was returned |
+| `cashup_saved`        | `int $cashupId, array $pluginData = []`                          | Cash-up opened, closed or edited from the cash-ups list; a closed cash-up has a close amount set |
 | `return_completed`    | `int $returnSaleId, int $originalSaleId, array $pluginData = []`  | Return finalized — fired instead of `sale_completed` when mode is return. `$originalSaleId` is the sale being returned against; `0` if the return was not initiated via `return_entire_sale()` |
 | `receiving_completed` | `int $receivingId, string $mode, array $pluginData = []`          | Receiving finalized and items added to inventory        |
 
@@ -239,6 +240,7 @@ These hook points are currently defined in core views:
 
 | Hook (event key)              | View file                               | Data passed                       | Usage                                               |
 |-------------------------------|-----------------------------------------|-----------------------------------|-----------------------------------------------------|
+| `view:cashups_form`          | `app/Views/cashups/form.php`            | `cashup_id`                       | Add content below the cash-up form fields, inside the form |
 | `view:customer_tab_nav`       | `app/Views/customers/form.php:28`       | `['customer' => $person_info]`    | Add `<li>` tab navigation entries to customer form  |
 | `view:customer_tab_panels`    | `app/Views/customers/form.php:326`      | `['customer' => $person_info]`    | Add `<div>` tab panel content to customer form      |
 | `view:sales_receipt_buttons`  | `app/Views/sales/receipt.php:51`        | `['saleId' => $sale_id_num]`      | Add buttons to the receipt view                     |

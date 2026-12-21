@@ -8,7 +8,7 @@ return [
     'attributes'                 => 'Atributos',
     'attributes_desc'            => 'Agregar, Actualizar, Borrar y Buscar atributos.',
     'both'                       => 'Ambos',
-    'cashups'                    => 'Retiros',
+    'cashups'                    => 'Cierres de caja',
     'cashups_desc'               => 'Agregar, Actualizar, Borrar y Buscar Cortes de Caja.',
     'config'                     => 'Configuración',
     'config_desc'                => 'Cambiar Configuracion de OSPOS.',

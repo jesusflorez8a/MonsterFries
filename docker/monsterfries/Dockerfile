@@ -10,14 +10,18 @@ FROM jekkos/opensourcepos:master
 COPY app/Database/Seeds/MonsterFriesSeeder.php /app/app/Database/Seeds/MonsterFriesSeeder.php
 COPY app/Plugins/MenuGridPlugin /app/app/Plugins/MenuGridPlugin
 COPY app/Plugins/TableServicePlugin /app/app/Plugins/TableServicePlugin
+COPY app/Plugins/CashCountPlugin /app/app/Plugins/CashCountPlugin
+COPY app/Controllers/Cashups.php /app/app/Controllers/Cashups.php
+COPY app/Views/cashups/form.php /app/app/Views/cashups/form.php
+COPY app/Database/Seeds/MonsterFriesNightSeeder.php /app/app/Database/Seeds/MonsterFriesNightSeeder.php
 COPY app/Views/sales/register.php /app/app/Views/sales/register.php
 COPY app/Controllers/Sales.php /app/app/Controllers/Sales.php
 COPY app/Libraries/Sale_lib.php /app/app/Libraries/Sale_lib.php
-COPY app/Language/es-MX/Giftcards.php app/Language/es-MX/Items.php app/Language/es-MX/Reports.php app/Language/es-MX/Suppliers.php /app/app/Language/es-MX/
+COPY app/Language/es-MX/Cashups.php app/Language/es-MX/Giftcards.php app/Language/es-MX/Items.php app/Language/es-MX/Module.php app/Language/es-MX/Reports.php app/Language/es-MX/Suppliers.php /app/app/Language/es-MX/
 COPY app/Language/en/Items.php /app/app/Language/en/Items.php
 COPY app/Language/es-ES/Items.php /app/app/Language/es-ES/Items.php
 COPY app/Controllers/Items.php app/Controllers/Item_kits.php app/Controllers/Receivings.php /app/app/Controllers/
-COPY app/Models/Item.php /app/app/Models/Item.php
+COPY app/Models/Item.php app/Models/Sale.php /app/app/Models/
 COPY app/Views/item_kits/form.php /app/app/Views/item_kits/form.php
 COPY app/Views/receivings/receiving.php /app/app/Views/receivings/receiving.php
 COPY public/css/monsterfries.css /app/public/css/monsterfries.css

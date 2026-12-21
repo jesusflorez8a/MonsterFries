@@ -245,6 +245,7 @@
             </div>
         <?php } ?>
     </fieldset>
+    <?= pluginContent('cashups_form', ['cashup_id' => (int) $cash_ups_info->cashup_id]) ?>
 <?= form_close() ?>
 
 <script type="text/javascript">

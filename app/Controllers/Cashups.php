@@ -237,6 +237,11 @@ class Cashups extends Secure_Controller
         $cashUpData = $this->buildCashupSaveData($amounts, $openDate, $closeDate);
         $wasSaved = $this->cashup->save_value($cashUpData, $cashupId);
 
+        if ($wasSaved) {
+            $savedId = $cashupId === NEW_ENTRY ? (int) $cashUpData['cashup_id'] : $cashupId;
+            triggerPluginEvent('cashup_saved', $savedId, decodePluginData($this->request->getPost('plugin_data')));
+        }
+
         return $this->buildSaveResponse($wasSaved, $cashupId, $cashUpData);
     }
 

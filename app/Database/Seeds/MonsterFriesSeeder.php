@@ -5,6 +5,7 @@ namespace App\Database\Seeds;
 use App\Models\Appconfig;
 use App\Models\Dinner_table;
 use App\Models\Employee;
+use App\Models\Expense_category;
 use App\Models\Inventory;
 use App\Models\Item;
 use App\Models\Item_kit;
@@ -88,6 +89,20 @@ class MonsterFriesSeeder extends Seeder
     // Added when charging, never from the grid, never taxed, and credited to the waiter.
     private const TIP_ITEM = 'Propina voluntaria';
     private const TIP_CATEGORY = 'Propina';
+
+    // What a delivery costs the customer, charged as its own line so the cash count sets it apart.
+    private const DELIVERY_ITEM = 'Valor domicilio';
+    private const DELIVERY_CATEGORY = 'Domicilio';
+    private const DELIVERY_PRICE = '4500.00';
+
+    private const CASH_COUNT_PLUGIN = 'cash_count';
+
+    private const EXPENSE_CATEGORIES = [
+        'Compras a proveedores' => 'Carnes, fruver, lácteos, bebidas y empaques',
+        'Pago de turnos'        => 'Meseros, cocina y domiciliarios',
+        'Servicios y gas'       => 'Gas, luz, agua e internet',
+        'Varios'                => 'Gastos menores',
+    ];
     private const TIP_PERCENT = '10';
 
     // Payment types (by Sales language key) hidden at the register, or shown under a local name.
@@ -336,6 +351,8 @@ class MonsterFriesSeeder extends Seeder
         date_default_timezone_set(self::SETTINGS['timezone']);
         $this->seedMenu($locationId);
         $this->seedTipItem($locationId);
+        $this->seedDeliveryItem($locationId);
+        $this->seedExpenseCategories();
         $this->replaceLegacyPortions();
         $this->seedIngredients($locationId);
         $this->seedStock(self::PORTIONS, self::PORTION_STOCK, self::PORTION_REORDER_LEVEL, $locationId);
@@ -366,9 +383,19 @@ class MonsterFriesSeeder extends Seeder
             || !$pluginManager->setSetting(self::TABLE_SERVICE_PLUGIN, 'build_starts', json_encode(self::BUILD_STARTS, JSON_UNESCAPED_UNICODE))
             || !$pluginManager->setSetting(self::TABLE_SERVICE_PLUGIN, 'tip_item', self::TIP_ITEM)
             || !$pluginManager->setSetting(self::TABLE_SERVICE_PLUGIN, 'tip_category', self::TIP_CATEGORY)
+            || !$pluginManager->setSetting(self::TABLE_SERVICE_PLUGIN, 'skip_categories', json_encode([self::DELIVERY_CATEGORY], JSON_UNESCAPED_UNICODE))
             || !$pluginManager->setSetting(self::TABLE_SERVICE_PLUGIN, 'tip_percent', self::TIP_PERCENT)
             || !$pluginManager->setSetting(self::TABLE_SERVICE_PLUGIN, 'payment_types', json_encode(self::PAYMENT_TYPES, JSON_UNESCAPED_UNICODE))) {
             throw new RuntimeException('Could not set up the table map plugin.');
+        }
+
+        // Recipients stay as the restaurant set them.
+        $recipients = (string) ($pluginManager->getSetting(self::CASH_COUNT_PLUGIN, 'recipients') ?? '');
+        if (!$pluginManager->enablePlugin(self::CASH_COUNT_PLUGIN)
+            || !$pluginManager->setSetting(self::CASH_COUNT_PLUGIN, 'tip_category', self::TIP_CATEGORY)
+            || !$pluginManager->setSetting(self::CASH_COUNT_PLUGIN, 'delivery_category', self::DELIVERY_CATEGORY)
+            || !$pluginManager->setSetting(self::CASH_COUNT_PLUGIN, 'recipients', $recipients)) {
+            throw new RuntimeException('Could not set up the cash count plugin.');
         }
         $this->seedPins($sede);
     }
@@ -664,6 +691,49 @@ class MonsterFriesSeeder extends Seeder
         $row = $this->db->table('items')->select('item_id')->where('name', $name)->where('deleted', 0)->get()->getRow();
 
         return $row === null ? null : (int) $row->item_id;
+    }
+
+    private function seedDeliveryItem(int $locationId): void
+    {
+        if ($this->db->table('items')->where('name', self::DELIVERY_ITEM)->where('deleted', 0)->countAllResults() > 0) {
+            return;
+        }
+
+        $itemData = [
+            'name'                  => self::DELIVERY_ITEM,
+            'category'              => self::DELIVERY_CATEGORY,
+            'description'           => '',
+            'cost_price'            => '0.00',
+            'unit_price'            => self::DELIVERY_PRICE,
+            'allow_alt_description' => 0,
+            'is_serialized'         => 0,
+            'stock_type'            => HAS_NO_STOCK,
+            'item_type'             => ITEM,
+        ];
+        if (!model(Item::class)->save_value($itemData)) {
+            throw new RuntimeException('Could not save the delivery item.');
+        }
+
+        model(Item_quantity::class)->save_value(
+            ['item_id' => $itemData['item_id'], 'location_id' => $locationId, 'quantity' => 0],
+            $itemData['item_id'],
+            $locationId
+        );
+    }
+
+    private function seedExpenseCategories(): void
+    {
+        $expenseCategory = model(Expense_category::class);
+        foreach (self::EXPENSE_CATEGORIES as $name => $description) {
+            if ($this->db->table('expense_categories')->where('category_name', $name)->where('deleted', 0)->countAllResults() > 0) {
+                continue;
+            }
+
+            $categoryData = ['category_name' => $name, 'category_description' => $description];
+            if (!$expenseCategory->save_value($categoryData)) {
+                throw new RuntimeException("Could not save the expense category {$name}.");
+            }
+        }
     }
 
     private function seedTipItem(int $locationId): void

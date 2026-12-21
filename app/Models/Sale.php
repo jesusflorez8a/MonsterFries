@@ -504,6 +504,18 @@ class Sale extends Model
      * The sales_taxes variable needs to be initialized to an empty array before calling
      * @throws ReflectionException
      */
+    /**
+     * Sets the cost recorded for an item's lines in a sale, for costs only known once the sale is
+     * saved (such as a dish whose cost comes from its recipe).
+     */
+    public function setLineCostPrice(int $saleId, int $itemId, string $costPrice): bool
+    {
+        return $this->db->table('sales_items')
+            ->where('sale_id', $saleId)
+            ->where('item_id', $itemId)
+            ->update(['item_cost_price' => $costPrice]);
+    }
+
     public function save_value(
         int     $saleId,
         string  &$saleStatus,

@@ -46,6 +46,19 @@ class MenuGridPluginTest extends CIUnitTestCase
         $this->assertSame([], MenuGridPlugin::ingredientUsage($lines, [10 => [['item_id' => '50', 'quantity' => '1.000']]]));
     }
 
+    public function testRecipeCosts_AcceptsComponentCostsTimesQuantity(): void
+    {
+        $costs = MenuGridPlugin::recipeCosts(
+            [
+                7 => [['item_id' => 1, 'quantity' => '1.000'], ['item_id' => 2, 'quantity' => '2.000']],
+                8 => [],
+            ],
+            [1 => 2000.0, 2 => 500.0]
+        );
+
+        $this->assertSame([7 => 3000.0, 8 => 0.0], $costs);
+    }
+
     public function testGroupStockItems_AcceptsOnlyStockedItemsWithCostAndSupplier(): void
     {
         $items = [

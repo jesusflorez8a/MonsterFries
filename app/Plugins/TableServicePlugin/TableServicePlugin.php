@@ -304,7 +304,8 @@ class TableServicePlugin extends BasePlugin
             'optionCategory' => (string) $this->getSetting('option_category', ''),
             'buildCategory'  => (string) $this->getSetting('build_category', ''),
             'buildStarts'    => $list('build_starts'),
-            'skipCategories' => array_values(array_filter([(string) $this->getSetting('tip_category', '')])),
+            // Charges that are not food or drink, such as tips and delivery, stay off the tickets.
+            'skipCategories' => array_values(array_filter(array_merge([(string) $this->getSetting('tip_category', '')], $list('skip_categories')))),
         ];
     }
 

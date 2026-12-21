@@ -52,7 +52,7 @@ class MenuGridPlugin extends BasePlugin
         Events::on('sale_deleted', $this->onSaleDeleted(...));
     }
 
-    private static function recipeComment(int $saleId): string
+    public static function recipeComment(int $saleId): string
     {
         return 'POS ' . $saleId . ' (receta)';
     }
@@ -106,14 +106,17 @@ class MenuGridPlugin extends BasePlugin
         }
 
         $itemKitItems = model(Item_kit_items::class);
-        $recipes = [];
+        $components = [];
         $kits = model(Item_kit::class)->builder()->select('item_kit_id, item_id')->whereIn('item_id', $itemIds)->get()->getResultArray();
         foreach ($kits as $kit) {
-            $recipes[(int) $kit['item_id']] = array_filter(
-                $itemKitItems->get_info((int) $kit['item_kit_id']),
-                static fn (array $component): bool => (int) $component['stock_type'] === HAS_STOCK
-            );
+            $components[(int) $kit['item_id']] = $itemKitItems->get_info((int) $kit['item_kit_id']);
         }
+        $recipes = array_map(
+            static fn (array $recipe): array => array_filter($recipe, static fn (array $component): bool => (int) $component['stock_type'] === HAS_STOCK),
+            $components
+        );
+
+        $this->stampRecipeCosts($saleId, $components);
 
         $taken = array_map(static function (array $use): array {
             $use['quantity'] = -$use['quantity'];
@@ -175,6 +178,57 @@ class MenuGridPlugin extends BasePlugin
      *
      * @return list<array{item_id: int, location_id: int, quantity: float}>
      */
+    /**
+     * A dish's cost lives in its recipe, so its sale lines take the recipe's cost at the time of
+     * the sale; reports then show what each dish really earned.
+     *
+     * @param array<int, list<array{item_id: int|string, quantity: float|string}>> $components sold item id => recipe
+     */
+    private function stampRecipeCosts(int $saleId, array $components): void
+    {
+        $componentIds = [];
+        foreach ($components as $recipe) {
+            foreach ($recipe as $component) {
+                $componentIds[] = (int) $component['item_id'];
+            }
+        }
+        if ($componentIds === []) {
+            return;
+        }
+
+        $costs = [];
+        $rows = model(Item::class)->builder()->select('item_id, cost_price')->whereIn('item_id', array_values(array_unique($componentIds)))->get()->getResultArray();
+        foreach ($rows as $row) {
+            $costs[(int) $row['item_id']] = (float) $row['cost_price'];
+        }
+
+        $sale = model(Sale::class);
+        foreach (self::recipeCosts($components, $costs) as $itemId => $cost) {
+            if (!$sale->setLineCostPrice($saleId, $itemId, number_format($cost, 2, '.', ''))) {
+                log_message('error', "Could not set the recipe cost of item {$itemId} in sale {$saleId}.");
+            }
+        }
+    }
+
+    /**
+     * @param array<int, list<array{item_id: int|string, quantity: float|string}>> $components sold item id => recipe
+     * @param array<int, float>                                                   $costs      component item id => cost
+     *
+     * @return array<int, float> sold item id => cost of one
+     */
+    public static function recipeCosts(array $components, array $costs): array
+    {
+        $result = [];
+        foreach ($components as $soldId => $recipe) {
+            $result[$soldId] = 0.0;
+            foreach ($recipe as $component) {
+                $result[$soldId] += (float) $component['quantity'] * ($costs[(int) $component['item_id']] ?? 0.0);
+            }
+        }
+
+        return $result;
+    }
+
     public static function ingredientUsage(array $lines, array $recipes): array
     {
         $usage = [];
