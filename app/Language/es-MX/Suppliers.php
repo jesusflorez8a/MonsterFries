@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'account_number'        => 'Número de Cuenta',
+    'account_number'        => 'Cuenta bancaria',
     'agency_name'           => 'Nombre de Agencia',
     'cannot_be_deleted'     => 'No se puede borrar el/los Proveedor(es) seleccionado(s). Uno o más tienen Ventas.',
     'category'              => 'Categoría',
@@ -22,6 +22,6 @@ return [
     'successful_updating'   => 'Ha actualizado un Proveedor con éxito',
     'supplier'              => 'Proveedor',
     'supplier_id'           => '',
-    'tax_id'                => 'Id de impuesto',
+    'tax_id'                => 'NIT',
     'update'                => 'Actualizar Proveedor',
 ];

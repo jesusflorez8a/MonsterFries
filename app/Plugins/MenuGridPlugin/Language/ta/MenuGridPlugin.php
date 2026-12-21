@@ -13,4 +13,5 @@ return [
     'note_placeholder' => '',
     'open_orders'      => '',
     'summary'          => '',
+    'supplier_only'    => '',
 ];

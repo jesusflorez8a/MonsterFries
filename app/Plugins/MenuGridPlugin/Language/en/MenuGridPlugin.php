@@ -13,4 +13,5 @@ return [
     'note_placeholder' => 'Note for the kitchen (optional)',
     'open_orders'      => 'Open orders',
     'summary'          => 'Order summary',
+    'supplier_only'    => 'Only from {supplier}',
 ];

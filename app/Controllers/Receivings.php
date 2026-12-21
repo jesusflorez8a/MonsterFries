@@ -206,6 +206,11 @@ class Receivings extends Secure_Controller
 
         $receivingQuantity = filter_var($rawReceivingQuantity, FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION);
 
+        // A return takes stock out, so the quantity typed when editing a return line stays negative.
+        if ($this->receiving_lib->get_mode() === 'return' && is_numeric($quantity)) {
+            $quantity = -abs((float) $quantity);
+        }
+
         if ($this->validate($validationRule)) {
             $this->receiving_lib->edit_item($itemId, $description, $serialNumber, $quantity, $discount, $discountType, $price, $receivingQuantity);
         } else {

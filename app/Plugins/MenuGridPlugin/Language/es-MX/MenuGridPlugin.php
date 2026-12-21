@@ -13,4 +13,5 @@ return [
     'note_placeholder' => 'Nota para cocina (opcional)',
     'open_orders'      => 'Mesas abiertas',
     'summary'          => 'Resumen del pedido',
+    'supplier_only'    => 'Solo de {supplier}',
 ];

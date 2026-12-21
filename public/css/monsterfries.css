@@ -382,3 +382,14 @@ body:has(#login-form) .footer {
 #register td:has(+ td > input[name="serialnumber"]) {
     visibility: hidden;
 }
+
+/* Supplier form: a supplier is a company with a contact, so the personal and long postal
+   fields stay hidden. */
+#supplier_form .form-group:has(#gender),
+#supplier_form .form-group:has(#agency_name_input),
+#supplier_form .form-group:has(#address_2),
+#supplier_form .form-group:has(#state),
+#supplier_form .form-group:has(#postcode),
+#supplier_form .form-group:has(#country) {
+    display: none;
+}

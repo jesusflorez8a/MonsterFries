@@ -11,6 +11,7 @@ use App\Models\Item_kit;
 use App\Models\Item_kit_items;
 use App\Models\Item_quantity;
 use App\Models\Stock_location;
+use App\Models\Supplier;
 use App\Plugins\TableServicePlugin\Models\TableServicePin;
 use CodeIgniter\CLI\CLI;
 use CodeIgniter\Database\Seeder;
@@ -64,6 +65,8 @@ class MonsterFriesSeeder extends Seeder
         'tax_included'        => '1',
         'receipt_show_description' => '1',
         'receipt_show_serialnumber' => '0',
+        // Receiving at a new cost averages it with the stock on hand, so recipe costs follow purchases.
+        'receiving_calculate_average_price' => '1',
         'theme'               => 'flatly',
     ];
 
@@ -88,6 +91,9 @@ class MonsterFriesSeeder extends Seeder
     private const TIP_PERCENT = '10';
 
     // Payment types (by Sales language key) hidden at the register, or shown under a local name.
+    // Purchases are paid in cash, by card or transfer, or owed to the supplier.
+    private const RECEIVING_PAYMENT_TYPES = ['check' => null, 'due' => 'A crédito (por pagar)', 'wallet' => 'Nequi / Daviplata'];
+
     private const PAYMENT_TYPES = ['check' => null, 'due' => null, 'giftcard' => null, 'rewards' => null, 'wallet' => 'Nequi / Daviplata'];
 
     // Tapping a salchipapa or the build-your-own base asks for the potato base.
@@ -212,6 +218,29 @@ class MonsterFriesSeeder extends Seeder
         'Zumo de limón'               => ['Limón' => 2],
     ];
 
+    /**
+     * Typical suppliers to start with, each with the items it usually brings, so Receivings can
+     * show a supplier's items first. The restaurant replaces them with its real suppliers.
+     */
+    private const SUPPLIERS = [
+        'Carnes y embutidos' => [
+            'Salchicha', 'Salchicha ranchera', 'Tocineta', 'Chorizo', 'Pollo desmechado', 'Pulled Pork', 'Morrongo',
+            'Carne en trozos', 'Pechuga en trozos', 'Chicharrón carnudo', 'Costillas de cerdo en bbq', 'Nuggets de pollo',
+            'Carne desmechada',
+        ],
+        'Fruver' => [
+            'Base papa criolla', 'Base papa francesa', 'Guacamole', 'Pico de gallo', 'Maduritos', 'Cebolla grillé', 'Limón',
+            'Porción pulpa de maracuyá', 'Porción pulpa de mango', 'Porción pulpa frutos tropicales', 'Porción pulpa frutos amarillos',
+        ],
+        'Lácteos y abarrotes' => [
+            'Queso gratinado', 'Sour Cream', 'Huevitos de codorniz', 'Maíz dulce', 'Tostacos', 'Papa ripio',
+            'Porción salsas de la casa', 'Porción jarabe soda de verano', 'Porción hielo', 'Jugo en caja',
+        ],
+        'Coca-Cola FEMSA' => ['Coca Cola 400', 'Coca Cola Zero', 'Sprite 400', 'Cuatro 400', 'Agua sin gas', 'Quatro 1.5Lt', 'Coca Cola 1.5 Lt'],
+        'Postobón' => ['Soda Bretaña'],
+        'Desechables y empaques' => ['Juguete sorpresa'],
+    ];
+
     // Dish photos bundled with the image, named after the item (e.g. combo-monstrico.jpg).
 
     private const PICTURES_SOURCE = 'images/monsterfries/menu/';
@@ -312,6 +341,7 @@ class MonsterFriesSeeder extends Seeder
         $this->seedStock(self::PORTIONS, self::PORTION_STOCK, self::PORTION_REORDER_LEVEL, $locationId);
         $this->seedStock(self::BOTTLED, self::BOTTLED_STOCK, self::BOTTLED_REORDER_LEVEL, $locationId);
         $this->seedRecipes();
+        $this->seedSuppliers();
         $this->seedArrivalRows($locationId);
         $this->seedPictures();
         $this->seedLineSplitting();
@@ -324,6 +354,7 @@ class MonsterFriesSeeder extends Seeder
             || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'choice_triggers', json_encode(self::BASE_TRIGGERS, JSON_UNESCAPED_UNICODE))
             || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'build_category', self::BUILD_CATEGORY)
             || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'show_open_orders', '0')
+            || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'receiving_payment_types', json_encode(self::RECEIVING_PAYMENT_TYPES, JSON_UNESCAPED_UNICODE))
             || !$pluginManager->setSetting(self::MENU_GRID_PLUGIN, 'hidden_categories', json_encode([self::TIP_CATEGORY, self::INGREDIENT_CATEGORY], JSON_UNESCAPED_UNICODE))) {
             throw new RuntimeException('Could not set up the product grid plugin.');
         }
@@ -596,6 +627,35 @@ class MonsterFriesSeeder extends Seeder
                 'trans_comment'   => self::ARRIVAL_COMMENT,
                 'trans_inventory' => 0,
             ], false);
+        }
+    }
+
+    /**
+     * Creates the missing suppliers and gives their items a supplier when they have none, so
+     * a supplier chosen later from the Items screen is kept.
+     */
+    private function seedSuppliers(): void
+    {
+        $supplier = model(Supplier::class);
+
+        foreach (self::SUPPLIERS as $companyName => $itemNames) {
+            $row = $this->db->table('suppliers')->select('person_id')->where('company_name', $companyName)->where('deleted', 0)->get()->getRow();
+            if ($row === null) {
+                $personData = ['first_name' => $companyName, 'last_name' => '-'];
+                $supplierData = ['company_name' => $companyName, 'agency_name' => '', 'account_number' => null, 'tax_id' => '', 'category' => GOODS_SUPPLIER];
+                if (!$supplier->save_supplier($personData, $supplierData)) {
+                    throw new RuntimeException("Could not save supplier {$companyName}.");
+                }
+                $supplierId = (int) $personData['person_id'];
+            } else {
+                $supplierId = (int) $row->person_id;
+            }
+
+            $this->db->table('items')
+                ->whereIn('name', $itemNames)
+                ->where('deleted', 0)
+                ->where('supplier_id', null)
+                ->update(['supplier_id' => $supplierId]);
         }
     }
 

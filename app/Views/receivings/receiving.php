@@ -98,8 +98,9 @@ if (isset($success)) {
             </li>
         </ul>
     </div>
-
     <?= form_close() ?>
+
+    <?= pluginContent('receivings_item_picker', ['mode' => $mode]) ?>
 
     <!-- Receiving Items List -->
 

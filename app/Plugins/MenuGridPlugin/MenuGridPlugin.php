@@ -11,6 +11,8 @@ use App\Models\Item_kit;
 use App\Models\Item_kit_items;
 use App\Models\Item_quantity;
 use App\Models\Sale;
+use App\Models\Supplier;
+use App\Libraries\Receiving_lib;
 use CodeIgniter\Events\Events;
 
 /**
@@ -45,6 +47,7 @@ class MenuGridPlugin extends BasePlugin
     {
         Events::on('view:sales_register_item_picker', $this->renderPicker(...));
         Events::on('view:sales_register_summary', $this->renderSummary(...));
+        Events::on('view:receivings_item_picker', $this->renderReceivingPicker(...));
         Events::on('sale_completed', $this->onSaleCompleted(...));
         Events::on('sale_deleted', $this->onSaleDeleted(...));
     }
@@ -440,6 +443,56 @@ class MenuGridPlugin extends BasePlugin
      *
      * @return array<string, list<array{id: int, name: string, price: string, picture: ?string}>>
      */
+    /**
+     * Shows the stocked items (portions, ingredients and drinks) as tiles on the receiving
+     * screen, the chosen supplier's first.
+     */
+    public function renderReceivingPicker(array $data = []): void
+    {
+        $supplierId = (new Receiving_lib())->get_supplier();
+        $supplierName = $supplierId > 0 ? (string) model(Supplier::class)->getInfo($supplierId)->company_name : '';
+        $paymentLabels = json_decode((string) $this->getSetting('receiving_payment_types', '{}'), true);
+
+        $labels = [];
+        foreach (is_array($paymentLabels) ? $paymentLabels : [] as $code => $label) {
+            // Receivings list payment types by their translated names.
+            $labels[lang('Sales.' . $code)] = $label;
+        }
+
+        echo $this->renderView('receiving_picker', [
+            'categories'    => self::groupStockItems(model(Item::class)->get_all()->getResultArray()),
+            'supplierId'    => $supplierId,
+            'supplierName'  => $supplierName,
+            'paymentLabels' => $labels,
+        ]);
+    }
+
+    /**
+     * Groups the stocked, non-temporary items by category, in creation order.
+     *
+     * @return array<string, list<array{id: int, name: string, cost: string, supplierId: int}>>
+     */
+    public static function groupStockItems(array $items): array
+    {
+        $items = array_filter(
+            $items,
+            static fn (array $item): bool => (int) $item['item_type'] !== ITEM_TEMP && (int) $item['stock_type'] === HAS_STOCK
+        );
+        usort($items, static fn (array $a, array $b): int => (int) $a['item_id'] <=> (int) $b['item_id']);
+
+        $categories = [];
+        foreach ($items as $item) {
+            $categories[$item['category']][] = [
+                'id'         => (int) $item['item_id'],
+                'name'       => $item['name'],
+                'cost'       => (string) $item['cost_price'],
+                'supplierId' => (int) ($item['supplier_id'] ?? 0),
+            ];
+        }
+
+        return $categories;
+    }
+
     public static function groupItems(array $items, callable $pictureUrl): array
     {
         $items = array_filter($items, fn (array $item): bool => (int) $item['item_type'] !== ITEM_TEMP);

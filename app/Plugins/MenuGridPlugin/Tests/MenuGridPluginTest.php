@@ -46,6 +46,23 @@ class MenuGridPluginTest extends CIUnitTestCase
         $this->assertSame([], MenuGridPlugin::ingredientUsage($lines, [10 => [['item_id' => '50', 'quantity' => '1.000']]]));
     }
 
+    public function testGroupStockItems_AcceptsOnlyStockedItemsWithCostAndSupplier(): void
+    {
+        $items = [
+            ['item_id' => 2, 'name' => 'Tocineta', 'category' => 'Porciones', 'cost_price' => '2400.00', 'supplier_id' => '7', 'item_type' => ITEM, 'stock_type' => HAS_STOCK],
+            ['item_id' => 1, 'name' => 'Salchicha', 'category' => 'Porciones', 'cost_price' => '2000.00', 'supplier_id' => null, 'item_type' => ITEM, 'stock_type' => HAS_STOCK],
+            ['item_id' => 3, 'name' => 'COSTIMONSTER', 'category' => 'Salchipapas', 'cost_price' => '0.00', 'supplier_id' => null, 'item_type' => ITEM, 'stock_type' => HAS_NO_STOCK],
+            ['item_id' => 4, 'name' => 'Temporal', 'category' => 'Porciones', 'cost_price' => '1.00', 'supplier_id' => null, 'item_type' => ITEM_TEMP, 'stock_type' => HAS_STOCK],
+        ];
+
+        $this->assertSame([
+            'Porciones' => [
+                ['id' => 1, 'name' => 'Salchicha', 'cost' => '2000.00', 'supplierId' => 0],
+                ['id' => 2, 'name' => 'Tocineta', 'cost' => '2400.00', 'supplierId' => 7],
+            ],
+        ], MenuGridPlugin::groupStockItems($items));
+    }
+
     public function testGroupItems_KeepsCreationOrderOfCategoriesAndItems(): void
     {
         $items = [
