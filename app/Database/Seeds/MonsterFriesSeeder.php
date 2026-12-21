@@ -303,11 +303,15 @@ class MonsterFriesSeeder extends Seeder
 
         $locationId = $this->seedLocation($sede['name']);
         $this->seedSettings($sede);
+        // Inventory rows are stamped in the restaurant's time, as the web app stamps them;
+        // the command line runs in UTC, which would date them in the future for the Items list.
+        date_default_timezone_set(self::SETTINGS['timezone']);
         $this->seedMenu($locationId);
         $this->seedTipItem($locationId);
         $this->seedIngredients($locationId);
         $this->seedBottled($locationId);
         $this->seedRecipes();
+        $this->seedArrivalRows($locationId);
         $this->seedPictures();
         $this->seedLineSplitting();
         $this->seedTables();
@@ -525,6 +529,33 @@ class MonsterFriesSeeder extends Seeder
             if (!$itemKitItems->save_value($kitItems, (int) $kitData['item_kit_id'])) {
                 throw new RuntimeException("Could not save the ingredients of {$dish}.");
             }
+        }
+    }
+
+    /**
+     * The Items list only shows items with an inventory row in its date range, and items
+     * created from the Items screen get one; seeded items without any get an empty one.
+     */
+    private function seedArrivalRows(int $locationId): void
+    {
+        $inventory = model(Inventory::class);
+        $items = $this->db->table('items')
+            ->select('items.item_id')
+            ->join('inventory', 'inventory.trans_items = items.item_id', 'left')
+            ->where('items.deleted', 0)
+            ->where('inventory.trans_id', null)
+            ->get()
+            ->getResultArray();
+
+        foreach ($items as $row) {
+            $inventory->insert([
+                'trans_date'      => date('Y-m-d H:i:s'),
+                'trans_items'     => (int) $row['item_id'],
+                'trans_user'      => 1,
+                'trans_location'  => $locationId,
+                'trans_comment'   => 'Alta del artículo',
+                'trans_inventory' => 0,
+            ], false);
         }
     }
 
