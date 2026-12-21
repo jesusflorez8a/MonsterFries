@@ -513,7 +513,6 @@ class TableServicePlugin extends BasePlugin
                 }
             }
             echo $this->renderView('order', [
-                'tableId'      => (int) $order['table'],
                 'tableName'    => $dinnerTable->get_name((string) $order['table']),
                 'waiterName'   => $nameOf($order['waiter']),
                 'role'         => $order['role'],

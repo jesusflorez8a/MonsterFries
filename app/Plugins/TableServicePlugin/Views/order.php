@@ -1,6 +1,5 @@
 <?php
 /**
- * @var int $tableId
  * @var string $tableName
  * @var string $waiterName
  * @var string $role
@@ -50,12 +49,17 @@ foreach ($paymentTypes as $key => $label) {
 <?php if ($role !== TableServicePlugin::ROLE_WAITER && !$cartIsEmpty): ?>
     <!-- Moved into the order summary by the script below. -->
     <div class="ts-checkout" id="table_service_checkout" hidden>
-        <div class="ts-checkout-pay" id="table_service_pay">
-            <label for="table_service_pay_amount"><?= lang('TableServicePlugin.pay_with') ?></label>
-            <input type="text" inputmode="numeric" class="form-control" id="table_service_pay_amount">
+        <div id="table_service_pay_choose">
+            <div class="ts-checkout-title"><?= lang('TableServicePlugin.pay_with') ?></div>
             <div class="ts-checkout-methods" id="table_service_pay_methods"></div>
         </div>
-        <button type="button" class="btn btn-default btn-block" id="table_service_split"><?= lang('TableServicePlugin.split_order') ?></button>
+        <div id="table_service_pay_amount_step" hidden>
+            <label class="ts-checkout-title" for="table_service_pay_amount" id="table_service_pay_question"></label>
+            <input type="text" inputmode="numeric" class="form-control" id="table_service_pay_amount">
+            <button type="button" class="btn btn-success btn-block" id="table_service_pay_all"></button>
+            <button type="button" class="btn btn-success btn-block" id="table_service_pay_add"><?= lang('TableServicePlugin.pay_add') ?></button>
+            <button type="button" class="btn btn-default btn-block" id="table_service_pay_back"><?= lang('TableServicePlugin.cancel') ?></button>
+        </div>
     </div>
 <?php endif; ?>
 
@@ -63,9 +67,9 @@ foreach ($paymentTypes as $key => $label) {
 
 <style>
     .ts-checkout { margin: 10px 0; padding: 10px; border: 2px solid #ffd23f; border-radius: 14px; background: #fffaf0; }
-    .ts-checkout-pay label { display: block; margin-bottom: 6px; font-weight: bold; }
-    .ts-checkout-pay input { margin-bottom: 8px; font-size: 18px; font-weight: bold; text-align: right; }
-    .ts-checkout-methods { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+    .ts-checkout-title { display: block; margin-bottom: 8px; font-weight: bold; text-align: center; }
+    .ts-checkout input { margin-bottom: 8px; font-size: 20px; font-weight: bold; text-align: right; }
+    .ts-checkout-methods { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .ts-checkout-methods .btn { white-space: normal; font-weight: bold; }
     .ts-busy { position: fixed; inset: 0; z-index: 3000; display: flex; align-items: center; justify-content: center; background: rgba(255, 250, 240, 0.55); }
     .ts-busy[hidden] { display: none; }
@@ -89,7 +93,7 @@ foreach ($paymentTypes as $key => $label) {
 <script>
     (function () {
         const urls = <?= json_encode(['base' => site_url('plugins/table_service/'), 'sales' => site_url('sales')], $jsonFlags) ?>;
-        const tableId = <?= (int) $tableId ?>;
+        const payTexts = <?= json_encode(['question' => lang('TableServicePlugin.pay_amount', ['method' => '{method}']), 'all' => lang('TableServicePlugin.pay_all', ['amount' => '{amount}'])], $jsonFlags) ?>;
         const busy = document.getElementById('table_service_busy');
 
         // Each tap reloads the register; a short delay keeps quick reloads from flashing.
@@ -129,8 +133,8 @@ foreach ($paymentTypes as $key => $label) {
             setUpCheckout();
         });
 
-        // Charging happens inside the order summary: one button per payment type, each adding
-        // a payment of the amount typed (the rest by default), and splitting the bill.
+        // Charging happens inside the order summary: pick a payment type, then pay all that is
+        // left with it or type part of it and pick another type for the rest.
         function setUpCheckout() {
             const checkout = document.getElementById('table_service_checkout');
             const paymentDetails = document.getElementById('payment_details');
@@ -143,40 +147,60 @@ foreach ($paymentTypes as $key => $label) {
             const addButton = document.getElementById('add_payment_button');
             const select = document.getElementById('payment_types');
             const tendered = document.querySelector('#amount_tendered.non-giftcard-input');
-            const pay = document.getElementById('table_service_pay');
             if (!addButton || !select || !tendered) {
                 // Nothing left to pay: OSPOS shows Complete instead.
-                pay.hidden = true;
-            } else {
-                tendered.closest('form').hidden = true;
-                addButton.style.display = 'none';
-                const amount = document.getElementById('table_service_pay_amount');
-                amount.value = tendered.value;
-                const methods = document.getElementById('table_service_pay_methods');
-                Array.from(select.options).forEach(function (option) {
-                    const button = document.createElement('button');
-                    button.type = 'button';
-                    button.className = 'btn btn-success';
-                    button.textContent = option.textContent;
-                    button.addEventListener('click', function () {
-                        if (amount.value.trim() === '') {
-                            amount.focus();
-                            return;
-                        }
-                        methods.querySelectorAll('button').forEach(function (other) { other.disabled = true; });
-                        $(select).val(option.value).trigger('change');
-                        tendered.value = amount.value;
-                        addButton.click();
-                    });
-                    methods.appendChild(button);
-                });
+                checkout.hidden = true;
+                return;
+            }
+            tendered.closest('form').hidden = true;
+            addButton.style.display = 'none';
+
+            const remaining = tendered.value;
+            const choose = document.getElementById('table_service_pay_choose');
+            const step = document.getElementById('table_service_pay_amount_step');
+            const amount = document.getElementById('table_service_pay_amount');
+            const payAll = document.getElementById('table_service_pay_all');
+            const payAdd = document.getElementById('table_service_pay_add');
+            payAll.textContent = payTexts.all.replace('{amount}', remaining);
+
+            function addPayment(value) {
+                if (value.trim() === '') {
+                    amount.focus();
+                    return;
+                }
+                step.querySelectorAll('button').forEach(function (button) { button.disabled = true; });
+                showBusy();
+                tendered.value = value;
+                addButton.click();
             }
 
-            document.getElementById('table_service_split').addEventListener('click', function () {
-                // Suspending saves the order as it stands; the map then opens the split for it.
-                sessionStorage.setItem('table_service_split_table', String(tableId));
-                showBusy();
-                $('#suspend_sale_button').click();
+            Array.from(select.options).forEach(function (option) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'btn btn-success';
+                button.textContent = option.textContent;
+                button.addEventListener('click', function () {
+                    $(select).val(option.value).trigger('change');
+                    document.getElementById('table_service_pay_question').textContent = payTexts.question.replace('{method}', option.textContent);
+                    amount.value = '';
+                    choose.hidden = true;
+                    step.hidden = false;
+                    amount.focus();
+                });
+                document.getElementById('table_service_pay_methods').appendChild(button);
+            });
+
+            payAll.addEventListener('click', function () { addPayment(remaining); });
+            payAdd.addEventListener('click', function () { addPayment(amount.value); });
+            amount.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    addPayment(amount.value);
+                }
+            });
+            document.getElementById('table_service_pay_back').addEventListener('click', function () {
+                step.hidden = true;
+                choose.hidden = false;
             });
         }
 

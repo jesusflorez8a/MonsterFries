@@ -16,6 +16,12 @@ COPY app/Libraries/Sale_lib.php /app/app/Libraries/Sale_lib.php
 COPY public/css/monsterfries.css /app/public/css/monsterfries.css
 COPY public/images/monsterfries /app/public/images/monsterfries
 
+# On Docker Desktop for Windows a browser connection sometimes reaches Apache without its request,
+# and Apache waits 20 s for the headers before closing it and letting the browser retry. Waiting
+# 5 s keeps that stall short; requests on a local network send their headers at once.
+RUN printf '%s\n' 'RequestReadTimeout header=5-20,minrate=500 body=10,minrate=500' > /etc/apache2/conf-available/monsterfries-timeouts.conf \
+    && a2enconf monsterfries-timeouts
+
 RUN grep -q 'css/monsterfries.css' /app/app/Views/partial/header.php \
     || sed -i "s#^\(\s*\)<?= view('partial/header_js') ?>#\1<link rel=\"stylesheet\" href=\"css/monsterfries.css\">\n\n&#" /app/app/Views/partial/header.php; \
     grep -q 'css/monsterfries.css' /app/app/Views/login.php \

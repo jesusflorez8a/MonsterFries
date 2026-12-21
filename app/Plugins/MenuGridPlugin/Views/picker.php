@@ -74,10 +74,13 @@
     <?php endif; ?>
 </div>
 
+<style>
+    /* Products come from the grid and are managed in Items; the add form stays in the page because the grid submits through it. */
+    #add_item_form { display: none; }
+</style>
+
 <?php if ($gridOnly): ?>
 <style>
-    /* The add form stays in the page: the grid submits items through it. */
-    #add_item_form,
     #mode_form .panel-body > ul > li:nth-child(-n+2) { display: none; }
 </style>
 <?php endif; ?>
