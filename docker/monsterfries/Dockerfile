@@ -3,8 +3,8 @@
 #
 # header.php and login.php in the published image already have their CSS/JS bundles injected
 # by the frontend build, so they are patched in place instead of being replaced by the
-# repository's source views. register.php, Sales.php, Sale_lib.php and the es-MX cost and price
-# labels carry Monster Fries changes and have no build output, so they are copied as is.
+# repository's source views. register.php, Sales.php, Sale_lib.php, the items and item kits
+# screens and their labels carry Monster Fries changes and have no build output, so they are copied as is.
 FROM jekkos/opensourcepos:master
 
 COPY app/Database/Seeds/MonsterFriesSeeder.php /app/app/Database/Seeds/MonsterFriesSeeder.php
@@ -14,6 +14,11 @@ COPY app/Views/sales/register.php /app/app/Views/sales/register.php
 COPY app/Controllers/Sales.php /app/app/Controllers/Sales.php
 COPY app/Libraries/Sale_lib.php /app/app/Libraries/Sale_lib.php
 COPY app/Language/es-MX/Giftcards.php app/Language/es-MX/Items.php app/Language/es-MX/Reports.php /app/app/Language/es-MX/
+COPY app/Language/en/Items.php /app/app/Language/en/Items.php
+COPY app/Language/es-ES/Items.php /app/app/Language/es-ES/Items.php
+COPY app/Controllers/Items.php app/Controllers/Item_kits.php /app/app/Controllers/
+COPY app/Models/Item.php /app/app/Models/Item.php
+COPY app/Views/item_kits/form.php /app/app/Views/item_kits/form.php
 COPY public/css/monsterfries.css /app/public/css/monsterfries.css
 COPY public/images/monsterfries /app/public/images/monsterfries
 

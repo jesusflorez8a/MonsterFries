@@ -89,10 +89,14 @@ class Items extends Secure_Controller
             'search_custom'  => lang('Items.search_attributes'),
             'is_deleted'     => lang('Items.is_deleted'),
             'temporary'      => lang('Items.temp'),
+            'stock_only'     => lang('Items.stock_only'),
         ];
 
-        // Restore filters from URL
+        // Restore filters from URL; without any, the list opens on the stocked items
         $data = array_merge($data, restoreTableFilters($this->request));
+        if (!isset($data['selected_filters'])) {
+            $data['selected_filters'] = ['stock_only'];
+        }
 
         return view('items/manage', $data);
     }
@@ -158,6 +162,7 @@ class Items extends Secure_Controller
             'search_custom'     => false,
             'is_deleted'        => false,
             'temporary'         => false,
+            'stock_only'        => false,
             'definition_ids'    => $definitionIds,
         ];
 
@@ -169,6 +174,7 @@ class Items extends Secure_Controller
             'search_custom',
             'is_deleted',
             'temporary',
+            'stock_only',
         ];
 
         $requestFilters = $this->request->getGet('filters', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? [];

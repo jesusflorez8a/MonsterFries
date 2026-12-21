@@ -4,6 +4,9 @@
  * @var string $selected_kit_item
  * @var int $selected_kit_item_id
  * @var array $item_kit_items
+ * @var string $kit_item_price
+ * @var string $kit_cost
+ * @var bool $can_edit_item_price
  * @var string $controller_name
  */
 ?>
@@ -57,6 +60,30 @@
                 </div>
             </div>
         </div>
+
+        <?php if ($kit_cost !== ''): ?>
+            <div class="form-group form-group-sm">
+                <?= form_label(lang('Items.cost_price'), 'kit_cost', ['class' => 'control-label col-xs-3']) ?>
+                <div class="col-xs-8">
+                    <p class="form-control-static" id="kit_cost"><?= esc($kit_cost) ?></p>
+                </div>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($can_edit_item_price && $kit_item_price !== ''): ?>
+            <div class="form-group form-group-sm">
+                <?= form_label(lang('Items.unit_price'), 'kit_item_price', ['class' => 'control-label col-xs-3']) ?>
+                <div class="col-xs-4">
+                    <?= form_input([
+                        'name'      => 'kit_item_price',
+                        'id'        => 'kit_item_price',
+                        'class'     => 'form-control input-sm',
+                        'inputmode' => 'decimal',
+                        'value'     => $kit_item_price
+                    ]) ?>
+                </div>
+            </div>
+        <?php endif; ?>
 
         <div class="form-group form-group-sm">
             <?= form_label(lang('Item_kits.discount_type'), 'kit_discount_type', ['class' => 'control-label col-xs-3']) ?>

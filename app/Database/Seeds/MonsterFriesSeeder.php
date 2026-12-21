@@ -101,119 +101,118 @@ class MonsterFriesSeeder extends Seeder
     // serialized items on separate lines. Drinks still add up on one line.
     private const ONE_LINE_PER_UNIT_CATEGORIES = ['Salchipapas', 'Base', 'Ármala a tu gusto'];
 
-    // Dish photos bundled with the image, named after the item (e.g. combo-monstrico.jpg).
     /**
-     * Ingredients are stocked in portions and kept out of the grid. Costs and starting stock
-     * are placeholders for testing until the restaurant enters its real numbers.
+     * The "Ármala a tu gusto" options are the portions every dish is made of: they are stocked,
+     * sold on their own at their price, and used by the recipes. The potato options are the
+     * potato portion of each dish. Costs are Colombian reference costs to be adjusted in Items;
+     * the starting stock is a placeholder for testing.
+     */
+    private const ARRIVAL_COMMENT = 'Alta del artículo';
+    private const PORTION_STOCK = 100;
+    private const PORTION_REORDER_LEVEL = 20;
+    private const PORTIONS = [
+        'Base papa criolla'         => 2200,
+        'Base papa francesa'        => 1800,
+        'Salchicha'                 => 2000,
+        'Salchicha ranchera'        => 3200,
+        'Tocineta'                  => 2400,
+        'Chorizo'                   => 2200,
+        'Pollo desmechado'          => 3000,
+        'Pulled Pork'               => 3500,
+        'Morrongo'                  => 4800,
+        'Carne en trozos'           => 3600,
+        'Pechuga en trozos'         => 3000,
+        'Chicharrón carnudo'        => 5200,
+        'Costillas de cerdo en bbq' => 4800,
+        'Nuggets de pollo'          => 3000,
+        'Carne desmechada'          => 3500,
+        'Huevitos de codorniz'      => 1500,
+        'Queso gratinado'           => 1800,
+        'Guacamole'                 => 2200,
+        'Pico de gallo'             => 600,
+        'Maíz dulce'                => 1200,
+        'Tostacos'                  => 800,
+        'Maduritos'                 => 1300,
+        'Papa ripio'                => 700,
+        'Cebolla grillé'            => 500,
+        'Sour Cream'                => 900,
+        'Limón'                     => 300,
+    ];
+
+    /**
+     * Ingredients that are never sold on their own, kept out of the grid.
      */
     private const INGREDIENT_CATEGORY = 'Ingredientes';
-    private const INGREDIENT_STOCK = 100;
-    private const INGREDIENT_REORDER_LEVEL = 20;
     private const INGREDIENTS = [
-        'Porción papa francesa'         => 1500,
-        'Porción papa criolla'          => 1800,
-        'Porción salchicha'             => 1200,
-        'Porción salchicha ranchera'    => 2500,
-        'Porción tocineta'              => 1500,
-        'Porción chorizo'               => 1500,
-        'Porción pollo desmechado'      => 2500,
-        'Porción pulled pork'           => 2800,
-        'Porción carne en trozos'       => 2800,
-        'Porción pechuga en trozos'     => 2500,
-        'Porción chicharrón carnudo'    => 3500,
-        'Porción costillas bbq'         => 3500,
-        'Porción nuggets de pollo'      => 2500,
-        'Porción carne desmechada'      => 2800,
-        'Porción huevitos de codorniz'  => 1200,
-        'Porción queso gratinado'       => 1500,
-        'Porción guacamole'             => 1800,
-        'Porción pico de gallo'         => 500,
-        'Porción maíz dulce'            => 800,
-        'Porción tostacos'              => 700,
-        'Porción maduritos'             => 1000,
-        'Porción papa ripio'            => 600,
-        'Porción cebolla grillé'        => 600,
-        'Porción sour cream'            => 800,
-        'Porción salsas de la casa'     => 500,
-        'Porción limón'                 => 200,
-        'Jugo en caja'                  => 1500,
-        'Juguete sorpresa'              => 2000,
-        'Porción pulpa de maracuyá'     => 1200,
-        'Porción pulpa de mango'        => 1200,
-        'Porción pulpa frutos tropicales' => 1300,
-        'Porción pulpa frutos amarillos' => 1300,
-        'Porción jarabe soda de verano' => 900,
-        'Porción hielo'                 => 200,
+        'Porción salsas de la casa'       => 500,
+        'Jugo en caja'                    => 1600,
+        'Juguete sorpresa'                => 2500,
+        'Porción pulpa de maracuyá'       => 1500,
+        'Porción pulpa de mango'          => 1300,
+        'Porción pulpa frutos tropicales' => 1500,
+        'Porción pulpa frutos amarillos'  => 1500,
+        'Porción jarabe soda de verano'   => 1000,
+        'Porción hielo'                   => 300,
     ];
 
     /**
      * Drinks sold as they come are stocked by the unit, so selling one takes it out of stock
-     * and voiding the sale puts it back. Costs and starting stock are placeholders.
+     * and voiding the sale puts it back.
      */
     private const BOTTLED_STOCK = 48;
     private const BOTTLED_REORDER_LEVEL = 12;
     private const BOTTLED = [
-        'Coca Cola 400'     => 2500,
-        'Coca Cola Zero'    => 2500,
-        'Sprite 400'        => 2300,
-        'Cuatro 400'        => 2300,
-        'Soda Bretaña'      => 2000,
-        'Agua sin gas'      => 1500,
-        'Quatro 1.5Lt'      => 5000,
-        'Coca Cola 1.5 Lt'  => 5500,
+        'Coca Cola 400'    => 2300,
+        'Coca Cola Zero'   => 2300,
+        'Sprite 400'       => 2100,
+        'Cuatro 400'       => 2100,
+        'Soda Bretaña'     => 1900,
+        'Agua sin gas'     => 1200,
+        'Quatro 1.5Lt'     => 4300,
+        'Coca Cola 1.5 Lt' => 5200,
     ];
 
     /**
-     * One kit per dish, named like it, listing the portions it uses. The potato comes from the
-     * potato line picked with each dish, so dishes list everything but the potato.
+     * Separate portion items an earlier version created for the "Ármala a tu gusto" options;
+     * they are replaced by the options themselves.
+     */
+    private const LEGACY_PORTIONS = [
+        'Porción papa francesa', 'Porción papa criolla', 'Porción salchicha', 'Porción salchicha ranchera',
+        'Porción tocineta', 'Porción chorizo', 'Porción pollo desmechado', 'Porción pulled pork',
+        'Porción carne en trozos', 'Porción pechuga en trozos', 'Porción chicharrón carnudo', 'Porción costillas bbq',
+        'Porción nuggets de pollo', 'Porción carne desmechada', 'Porción huevitos de codorniz', 'Porción queso gratinado',
+        'Porción guacamole', 'Porción pico de gallo', 'Porción maíz dulce', 'Porción tostacos', 'Porción maduritos',
+        'Porción papa ripio', 'Porción cebolla grillé', 'Porción sour cream', 'Porción limón',
+    ];
+
+    /**
+     * One kit per dish made of portions, named like it. Its cost is the sum of its portions and
+     * its selling price is the dish's. The potato comes from the potato option picked with each
+     * dish, so dishes list everything but the potato.
      */
     private const RECIPES = [
-        'CHILIMONSTER'              => ['Porción salsas de la casa' => 1, 'Porción salchicha' => 1, 'Porción carne desmechada' => 1, 'Porción guacamole' => 1, 'Porción pico de gallo' => 1, 'Porción tostacos' => 1],
-        'CAMPIMONSTER'              => ['Porción salsas de la casa' => 1, 'Porción salchicha' => 1, 'Porción queso gratinado' => 1, 'Porción pulled pork' => 1, 'Porción maduritos' => 1],
-        'COSTIMONSTER'              => ['Porción salsas de la casa' => 1, 'Porción salchicha' => 1, 'Porción queso gratinado' => 1, 'Porción tocineta' => 1, 'Porción costillas bbq' => 1],
-        'CHICKENMONSTER'            => ['Porción salsas de la casa' => 1, 'Porción chorizo' => 1, 'Porción queso gratinado' => 1, 'Porción pollo desmechado' => 1, 'Porción papa ripio' => 1, 'Porción maíz dulce' => 1],
-        'COMBO MONSTRICO'           => ['Porción salsas de la casa' => 1, 'Porción queso gratinado' => 1, 'Porción salchicha' => 1, 'Porción nuggets de pollo' => 1, 'Jugo en caja' => 1, 'Juguete sorpresa' => 1],
-        'FILIMONSTER'               => ['Porción chorizo' => 2, 'Porción pulled pork' => 2, 'Porción chicharrón carnudo' => 2, 'Porción pechuga en trozos' => 2, 'Porción costillas bbq' => 2, 'Porción huevitos de codorniz' => 2],
-        'MONSTERGIL'                => ['Porción salchicha' => 1, 'Porción queso gratinado' => 1, 'Porción carne en trozos' => 1, 'Porción pechuga en trozos' => 1, 'Porción cebolla grillé' => 1, 'Porción huevitos de codorniz' => 1],
-        'PORKIMONSTER'              => ['Porción salsas de la casa' => 1, 'Porción salchicha' => 1, 'Porción queso gratinado' => 1, 'Porción chicharrón carnudo' => 1, 'Porción guacamole' => 1, 'Porción limón' => 1],
-        'CHORIMONSTER'              => ['Porción salsas de la casa' => 1, 'Porción queso gratinado' => 1, 'Porción salchicha' => 1, 'Porción chorizo' => 1],
-        'Base papa criolla'         => ['Porción papa criolla' => 1],
-        'Base papa francesa'        => ['Porción papa francesa' => 1],
-        'Base de papa'              => ['Porción salsas de la casa' => 1],
-        'Salchicha'                 => ['Porción salchicha' => 1],
-        'Salchicha ranchera'        => ['Porción salchicha ranchera' => 1],
-        'Tocineta'                  => ['Porción tocineta' => 1],
-        'Chorizo'                   => ['Porción chorizo' => 1],
-        'Pollo desmechado'          => ['Porción pollo desmechado' => 1],
-        'Pulled Pork'               => ['Porción pulled pork' => 1],
-        'Morrongo'                  => ['Porción carne en trozos' => 1, 'Porción pechuga en trozos' => 1, 'Porción cebolla grillé' => 1],
-        'Carne en trozos'           => ['Porción carne en trozos' => 1],
-        'Pechuga en trozos'         => ['Porción pechuga en trozos' => 1],
-        'Chicharrón carnudo'        => ['Porción chicharrón carnudo' => 1],
-        'Costillas de cerdo en bbq' => ['Porción costillas bbq' => 1],
-        'Nuggets de pollo'          => ['Porción nuggets de pollo' => 1],
-        'Carne desmechada'          => ['Porción carne desmechada' => 1],
-        'Huevitos de codorniz'      => ['Porción huevitos de codorniz' => 1],
-        'Queso gratinado'           => ['Porción queso gratinado' => 1],
-        'Guacamole'                 => ['Porción guacamole' => 1],
-        'Pico de gallo'             => ['Porción pico de gallo' => 1],
-        'Maíz dulce'                => ['Porción maíz dulce' => 1],
-        'Tostacos'                  => ['Porción tostacos' => 1],
-        'Maduritos'                 => ['Porción maduritos' => 1],
-        'Papa ripio'                => ['Porción papa ripio' => 1],
-        'Cebolla grillé'            => ['Porción cebolla grillé' => 1],
-        'Sour Cream'                => ['Porción sour cream' => 1],
-        'Salsa x3'                  => ['Porción salsas de la casa' => 3],
-        'Limón'                     => ['Porción limón' => 1],
-        'Granizado Maracumango'     => ['Porción pulpa de maracuyá' => 1, 'Porción pulpa de mango' => 1, 'Porción hielo' => 1],
+        'CHILIMONSTER'                => ['Porción salsas de la casa' => 1, 'Salchicha' => 1, 'Carne desmechada' => 1, 'Guacamole' => 1, 'Pico de gallo' => 1, 'Tostacos' => 1],
+        'CAMPIMONSTER'                => ['Porción salsas de la casa' => 1, 'Salchicha' => 1, 'Queso gratinado' => 1, 'Pulled Pork' => 1, 'Maduritos' => 1],
+        'COSTIMONSTER'                => ['Porción salsas de la casa' => 1, 'Salchicha' => 1, 'Queso gratinado' => 1, 'Tocineta' => 1, 'Costillas de cerdo en bbq' => 1],
+        'CHICKENMONSTER'              => ['Porción salsas de la casa' => 1, 'Chorizo' => 1, 'Queso gratinado' => 1, 'Pollo desmechado' => 1, 'Papa ripio' => 1, 'Maíz dulce' => 1],
+        'COMBO MONSTRICO'             => ['Porción salsas de la casa' => 1, 'Queso gratinado' => 1, 'Salchicha' => 1, 'Nuggets de pollo' => 1, 'Jugo en caja' => 1, 'Juguete sorpresa' => 1],
+        'FILIMONSTER'                 => ['Chorizo' => 2, 'Pulled Pork' => 2, 'Chicharrón carnudo' => 2, 'Pechuga en trozos' => 2, 'Costillas de cerdo en bbq' => 2, 'Huevitos de codorniz' => 2],
+        'MONSTERGIL'                  => ['Salchicha' => 1, 'Queso gratinado' => 1, 'Morrongo' => 1, 'Huevitos de codorniz' => 1],
+        'PORKIMONSTER'                => ['Porción salsas de la casa' => 1, 'Salchicha' => 1, 'Queso gratinado' => 1, 'Chicharrón carnudo' => 1, 'Guacamole' => 1, 'Limón' => 1],
+        'CHORIMONSTER'                => ['Porción salsas de la casa' => 1, 'Queso gratinado' => 1, 'Salchicha' => 1, 'Chorizo' => 1],
+        'Base de papa'                => ['Porción salsas de la casa' => 1],
+        'Salsa x3'                    => ['Porción salsas de la casa' => 3],
+        'Granizado Maracumango'       => ['Porción pulpa de maracuyá' => 1, 'Porción pulpa de mango' => 1, 'Porción hielo' => 1],
         'Granizado Frutos tropicales' => ['Porción pulpa frutos tropicales' => 1, 'Porción hielo' => 1],
-        'Granizado Maracuyá'        => ['Porción pulpa de maracuyá' => 1, 'Porción hielo' => 1],
-        'Granizado de limón'        => ['Porción limón' => 2, 'Porción hielo' => 1],
-        'Soda de verano'            => ['Soda Bretaña' => 1, 'Porción jarabe soda de verano' => 1, 'Porción hielo' => 1],
-        'Soda frutos amarillos'     => ['Soda Bretaña' => 1, 'Porción pulpa frutos amarillos' => 1, 'Porción hielo' => 1],
-        'Soda con limón'            => ['Soda Bretaña' => 1, 'Porción limón' => 1],
-        'Zumo de limón'             => ['Porción limón' => 2],
+        'Granizado Maracuyá'          => ['Porción pulpa de maracuyá' => 1, 'Porción hielo' => 1],
+        'Granizado de limón'          => ['Limón' => 2, 'Porción hielo' => 1],
+        'Soda de verano'              => ['Soda Bretaña' => 1, 'Porción jarabe soda de verano' => 1, 'Porción hielo' => 1],
+        'Soda frutos amarillos'       => ['Soda Bretaña' => 1, 'Porción pulpa frutos amarillos' => 1, 'Porción hielo' => 1],
+        'Soda con limón'              => ['Soda Bretaña' => 1, 'Limón' => 1],
+        'Zumo de limón'               => ['Limón' => 2],
     ];
+
+    // Dish photos bundled with the image, named after the item (e.g. combo-monstrico.jpg).
 
     private const PICTURES_SOURCE = 'images/monsterfries/menu/';
     private const PICTURES_TARGET = 'uploads/item_pics/';
@@ -308,8 +307,10 @@ class MonsterFriesSeeder extends Seeder
         date_default_timezone_set(self::SETTINGS['timezone']);
         $this->seedMenu($locationId);
         $this->seedTipItem($locationId);
+        $this->replaceLegacyPortions();
         $this->seedIngredients($locationId);
-        $this->seedBottled($locationId);
+        $this->seedStock(self::PORTIONS, self::PORTION_STOCK, self::PORTION_REORDER_LEVEL, $locationId);
+        $this->seedStock(self::BOTTLED, self::BOTTLED_STOCK, self::BOTTLED_REORDER_LEVEL, $locationId);
         $this->seedRecipes();
         $this->seedArrivalRows($locationId);
         $this->seedPictures();
@@ -428,7 +429,7 @@ class MonsterFriesSeeder extends Seeder
                 'description'           => '',
                 'cost_price'            => number_format($cost, 2, '.', ''),
                 'unit_price'            => '0.00',
-                'reorder_level'         => self::INGREDIENT_REORDER_LEVEL,
+                'reorder_level'         => self::PORTION_REORDER_LEVEL,
                 'allow_alt_description' => 0,
                 'is_serialized'         => 0,
                 'stock_type'            => HAS_STOCK,
@@ -439,7 +440,7 @@ class MonsterFriesSeeder extends Seeder
             }
 
             $itemQuantity->save_value(
-                ['item_id' => $itemData['item_id'], 'location_id' => $locationId, 'quantity' => self::INGREDIENT_STOCK],
+                ['item_id' => $itemData['item_id'], 'location_id' => $locationId, 'quantity' => self::PORTION_STOCK],
                 $itemData['item_id'],
                 $locationId
             );
@@ -449,33 +450,72 @@ class MonsterFriesSeeder extends Seeder
                 'trans_user'      => 1,
                 'trans_location'  => $locationId,
                 'trans_comment'   => 'Existencia inicial de prueba',
-                'trans_inventory' => self::INGREDIENT_STOCK,
+                'trans_inventory' => self::PORTION_STOCK,
             ], false);
         }
     }
 
     /**
-     * Starts stocking the bottled drinks that have never been stocked. A drink the restaurant
-     * already counted, or set back to unstocked after counting, is left alone.
+     * Gives the one-off structure of an earlier version its current shape: the separate
+     * portion items go away, the recipes that used them are rebuilt from the options, and the
+     * remaining ingredients and drinks take the reference costs. Runs only while such a
+     * portion item is still there.
      */
-    private function seedBottled(int $locationId): void
+    private function replaceLegacyPortions(): void
+    {
+        $legacyIds = array_column(
+            $this->db->table('items')->select('item_id')->whereIn('name', self::LEGACY_PORTIONS)->where('deleted', 0)->get()->getResultArray(),
+            'item_id'
+        );
+        if ($legacyIds === []) {
+            return;
+        }
+
+        $this->db->transStart();
+        $this->db->table('item_kit_items')->emptyTable();
+        $this->db->table('item_kits')->emptyTable();
+        $this->db->table('items')->whereIn('item_id', $legacyIds)->update(['deleted' => 1]);
+        foreach (self::INGREDIENTS + self::BOTTLED as $name => $cost) {
+            $this->db->table('items')->where('name', $name)->where('deleted', 0)->update(['cost_price' => number_format($cost, 2, '.', '')]);
+        }
+        $this->db->transComplete();
+
+        if (!$this->db->transStatus()) {
+            throw new RuntimeException('Could not replace the earlier portion items.');
+        }
+    }
+
+    /**
+     * Starts stocking the listed items that have never been stocked, with their reference
+     * cost. An item the restaurant already counted, or set back to unstocked, is left alone.
+     *
+     * @param array<string, int> $costs cost by item name
+     */
+    private function seedStock(array $costs, int $stock, int $reorderLevel, int $locationId): void
     {
         $itemQuantity = model(Item_quantity::class);
         $inventory = model(Inventory::class);
 
-        foreach (self::BOTTLED as $name => $cost) {
+        foreach ($costs as $name => $cost) {
             $itemId = $this->itemId($name);
-            if ($itemId === null || $inventory->builder()->where('trans_items', $itemId)->countAllResults() > 0) {
+            if ($itemId === null) {
+                continue;
+            }
+            $counted = $inventory->builder()
+                ->where('trans_items', $itemId)
+                ->where('trans_comment !=', self::ARRIVAL_COMMENT)
+                ->countAllResults() > 0;
+            if ($counted) {
                 continue;
             }
 
             $this->db->table('items')->where('item_id', $itemId)->update([
                 'stock_type'    => HAS_STOCK,
                 'cost_price'    => number_format($cost, 2, '.', ''),
-                'reorder_level' => self::BOTTLED_REORDER_LEVEL,
+                'reorder_level' => $reorderLevel,
             ]);
             $itemQuantity->save_value(
-                ['item_id' => $itemId, 'location_id' => $locationId, 'quantity' => self::BOTTLED_STOCK],
+                ['item_id' => $itemId, 'location_id' => $locationId, 'quantity' => $stock],
                 $itemId,
                 $locationId
             );
@@ -485,7 +525,7 @@ class MonsterFriesSeeder extends Seeder
                 'trans_user'      => 1,
                 'trans_location'  => $locationId,
                 'trans_comment'   => 'Existencia inicial de prueba',
-                'trans_inventory' => self::BOTTLED_STOCK,
+                'trans_inventory' => $stock,
             ], false);
         }
     }
@@ -510,7 +550,7 @@ class MonsterFriesSeeder extends Seeder
                 'item_id'           => $dishId,
                 'kit_discount'      => '0.00',
                 'kit_discount_type' => PERCENT,
-                'price_option'      => PRICE_ALL,
+                'price_option'      => PRICE_KIT,
                 'print_option'      => PRINT_ALL,
             ];
             if (!$itemKit->save_value($kitData)) {
@@ -553,7 +593,7 @@ class MonsterFriesSeeder extends Seeder
                 'trans_items'     => (int) $row['item_id'],
                 'trans_user'      => 1,
                 'trans_location'  => $locationId,
-                'trans_comment'   => 'Alta del artículo',
+                'trans_comment'   => self::ARRIVAL_COMMENT,
                 'trans_inventory' => 0,
             ], false);
         }

@@ -101,6 +101,7 @@ return [
     'standard'                           => 'Estándar',
     'stock'                              => 'Existencia',
     'stock_location'                     => 'Ubicación del inventario',
+    'stock_only'                         => 'Solo inventario',
     'stock_type'                         => 'Tipo de inventario',
     'successful_adding'                  => 'Has agregado un artículo/producto correctamente',
     'successful_bulk_edit'               => 'Has modificado correctamente el/los producto(s)',

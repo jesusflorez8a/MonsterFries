@@ -139,6 +139,12 @@ class Item_kits extends Secure_Controller
         $data['selected_kit_item_id'] = $info->kit_item_id;
         $data['selected_kit_item'] = ($item_kit_id > 0 && isset($info->kit_item_id)) ? $info->item_name : '';
 
+        // The kit item's price is what the kit sells for; it can be set here next to the kit's cost.
+        $kitItemId = (int) ($info->kit_item_id ?? 0);
+        $data['kit_item_price'] = $kitItemId > 0 ? to_currency_no_money((string) $this->item->getInfo($kitItemId)->unit_price) : '';
+        $data['kit_cost'] = $item_kit_id > 0 ? to_currency((string) $this->_add_totals_to_item_kit($info)->total_cost_price) : '';
+        $data['can_edit_item_price'] = $this->employee->has_grant('items', $this->employee->get_logged_in_employee_info()->person_id);
+
         return view('item_kits/form', $data);
     }
 
@@ -156,6 +162,7 @@ class Item_kits extends Secure_Controller
         ];
 
         if ($this->item_kit->save_value($item_kit_data, $item_kit_id)) {
+            $this->saveKitItemPrice((int) $item_kit_data['item_id'], $this->request->getPost('kit_item_price'));
             $new_item = false;
             // New item kit
             if ($item_kit_id === NEW_ENTRY) {
@@ -202,6 +209,27 @@ class Item_kits extends Secure_Controller
             'message' => lang('Item_kits.error_adding_updating') . ' ' . $item_kit_data['name'],
             'id'      => NEW_ENTRY,
         ]);
+    }
+
+    /**
+     * Sets the selling price of the kit's item, for employees who may edit items.
+     */
+    private function saveKitItemPrice(int $kitItemId, ?string $price): void
+    {
+        if ($kitItemId < 1 || $price === null || $price === '') {
+            return;
+        }
+        if (!$this->employee->has_grant('items', $this->employee->get_logged_in_employee_info()->person_id)) {
+            return;
+        }
+
+        $unitPrice = parse_decimals($price);
+        if ($unitPrice === false || (float) $unitPrice < 0) {
+            return;
+        }
+
+        $itemData = ['unit_price' => number_format((float) $unitPrice, 2, '.', '')];
+        $this->item->save_value($itemData, $kitItemId);
     }
 
     public function postDelete(): ResponseInterface

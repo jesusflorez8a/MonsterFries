@@ -428,6 +428,9 @@ class Item extends Model
         if ($filters['no_description']) {
             $idBuilder->where('items.description', '');
         }
+        if (!empty($filters['stock_only'])) {
+            $idBuilder->where('items.stock_type', HAS_STOCK);
+        }
         if ($filters['temporary']) {
             $idBuilder->where('items.item_type', ITEM_TEMP);
         } else {
