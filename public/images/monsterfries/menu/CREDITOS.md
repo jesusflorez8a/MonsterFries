@@ -2,6 +2,8 @@
 
 Las fotos de platos de la carta (chilimonster, campimonster, costimonster, chickenmonster, combo-monstrico, filimonster, monstergil, porkimonster, chorimonster) son recortes del menú de Monster Fries.
 
+Las de cuatro-400, papa-ripio, coca-cola-1.5-lt y granizado-maracuya no están en el repositorio: su licencia no está confirmada y `.gitignore` las excluye. Sin esos archivos, esos productos salen sin foto.
+
 Las demás son de Unsplash, usadas bajo la licencia de Unsplash (https://unsplash.com/license), recortadas a 600×600:
 
 | Archivo | Autor | Foto |
@@ -29,7 +31,6 @@ Las demás son de Unsplash, usadas bajo la licencia de Unsplash (https://unsplas
 | maiz-dulce.jpg | Milada Vigerova | https://unsplash.com/photos/yellow-corn-in-close-up-photography-r7NhxSjz7e4 |
 | tostacos.jpg | Duskfall Crew | https://unsplash.com/photos/bowl-of-crunchy-tortilla-chips-on-a-patterned-tablecloth-JjEdzvPWSx8 |
 | maduritos.jpg | Valdhy Mbemba | https://unsplash.com/photos/fried-plantain-slices-in-catering-dishes-qoxK2LBKmIs |
-| papa-ripio.jpg | Mockup Graphics | https://unsplash.com/photos/french-fries-on-white-background-nXjvUlE8418 |
 | cebolla-grille.jpg | Kelsey Todd | https://unsplash.com/photos/a-bowl-of-food-with-a-spoon-next-to-it-lHOFfDELBI0 |
 | sour-cream.jpg | Jana Ohajdova | https://unsplash.com/photos/a-glass-bowl-filled-with-cream-on-top-of-a-table-UC2x8EktH3U |
 | salsa-x3.jpg | Jonathan Borba | https://unsplash.com/photos/a-wooden-table-topped-with-white-cups-filled-with-sauces-YRg1q2qCq8A |
@@ -38,15 +39,12 @@ Las demás son de Unsplash, usadas bajo la licencia de Unsplash (https://unsplas
 | soda-frutos-amarillos.jpg | Shoeib Abolhassani | https://unsplash.com/photos/a-refreshing-mango-smoothie-with-mint-and-pineapple-garnish-4T-TAAKc0jk |
 | granizado-maracumango.jpg | Julia Zyablova | https://unsplash.com/photos/a-glass-filled-with-a-smoothie-next-to-a-mango-KlVIYmGVRQ8 |
 | granizado-frutos-tropicales.jpg | Fanny Gustafsson | https://unsplash.com/photos/a-group-of-different-colored-drinks-71z7eCLS4Uo |
-| granizado-maracuya.jpg | Michael Kucharski | https://unsplash.com/photos/red-and-yellow-round-fruit-on-brown-wooden-table-dVBxFStU7kQ |
 | granizado-de-limon.jpg | Laura Chouette | https://unsplash.com/photos/clear-drinking-glass-with-lemon-juice-TecD-1MTMiE |
 | coca-cola-400.jpg | Ivan Yerokhin | https://unsplash.com/photos/a-bottle-of-soda-aJ8CYMhemc8 |
 | coca-cola-zero.jpg | Mikael Stenberg | https://unsplash.com/photos/coca-cola-zero-sugar-can-cJeGGOI8eE0 |
 | sprite-400.jpg | miheer tewari | https://unsplash.com/photos/a-can-of-sprite-on-a-wooden-stand-with-limes-RH2ZA73kHiA |
-| cuatro-400.jpg | OTHR | https://unsplash.com/photos/a-glass-of-water-with-a-slice-of-orange-in-it-Pi_Pr_OALRY |
 | soda-bretana.jpg | Nicole Wilcox | https://unsplash.com/photos/glass-of-water-on-brown-table-UuDkyYN4_BY |
 | soda-con-limon.jpg | Rajasekhar R | https://unsplash.com/photos/a-glass-of-lemonade-with-limes-and-limes-U4mCZiti-aM |
 | zumo-de-limon.jpg | JULIET FRÍAS | https://unsplash.com/photos/clear-drinking-glass-with-lemon-juice-WDgN0XclV_w |
 | agua-sin-gas.jpg | charlesdeluvio | https://unsplash.com/photos/clear-plastic-bottle-on-white-table-edBR3b2JAuA |
 | quatro-1.5lt.jpg | Amanda Selby | https://unsplash.com/photos/grapefruit-drink-with-ice-and-rosemary-garnish-uLZ-sjKxOYU |
-| coca-cola-1.5-lt.jpg | Andrey Ilkevich | https://unsplash.com/photos/coca-cola-bottle-beside-drinking-glass-Qvnohn4GyJA |

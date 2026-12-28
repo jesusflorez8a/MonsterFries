@@ -95,5 +95,13 @@ auth.json
 /.claude
 /CLAUDE.md
 
+# Monster Fries menu photos, which the image build and the seeder need
+!/public/images/monsterfries/menu/*.jpg
+# Photos without a confirmed license stay local
+/public/images/monsterfries/menu/coca-cola-1.5-lt.jpg
+/public/images/monsterfries/menu/cuatro-400.jpg
+/public/images/monsterfries/menu/granizado-maracuya.jpg
+/public/images/monsterfries/menu/papa-ripio.jpg
+
 # Monster Fries per-branch runtime config and initial credentials
 /docker-config/
