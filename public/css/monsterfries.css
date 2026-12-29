@@ -53,7 +53,7 @@ body {
     margin-top: 4px;
     padding: 0;
     font-size: 0;
-    background: url("../images/monsterfries/logo.svg") left center / contain no-repeat;
+    background: url("../images/monsterfries/logo.png") left center / contain no-repeat;
 }
 
 .navbar-default .navbar-nav > li > a {
@@ -342,8 +342,8 @@ body.bg-secondary-subtle:has(#login-form) {
     content: "";
     width: 100%;
     max-width: 260px;
-    aspect-ratio: 320 / 330;
-    background: url("../images/monsterfries/logo.svg") center / contain no-repeat;
+    aspect-ratio: 560 / 326;
+    background: url("../images/monsterfries/logo.png") center / contain no-repeat;
 }
 
 #form-heading {

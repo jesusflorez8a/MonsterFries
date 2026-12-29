@@ -97,6 +97,7 @@ auth.json
 
 # Monster Fries menu photos, which the image build and the seeder need
 !/public/images/monsterfries/menu/*.jpg
+!/public/images/monsterfries/logo.png
 # Photos without a confirmed license stay local
 /public/images/monsterfries/menu/coca-cola-1.5-lt.jpg
 /public/images/monsterfries/menu/cuatro-400.jpg

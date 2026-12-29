@@ -30,5 +30,5 @@ return [
     'required_username'             => 'El nombre de usuario es obligatorio.',
     'too_many_attempts'             => 'Demasiados intentos. Por favor espera un momento e intenta de nuevo.',
     'username'                      => 'Usuario',
-    'welcome'                       => 'Bienvenido a {0}!',
+    'welcome'                       => '¡Bienvenido a {0}!',
 ];

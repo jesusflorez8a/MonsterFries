@@ -17,7 +17,7 @@ COPY app/Database/Seeds/MonsterFriesNightSeeder.php /app/app/Database/Seeds/Mons
 COPY app/Views/sales/register.php /app/app/Views/sales/register.php
 COPY app/Controllers/Sales.php /app/app/Controllers/Sales.php
 COPY app/Libraries/Sale_lib.php /app/app/Libraries/Sale_lib.php
-COPY app/Language/es-MX/Cashups.php app/Language/es-MX/Giftcards.php app/Language/es-MX/Items.php app/Language/es-MX/Module.php app/Language/es-MX/Reports.php app/Language/es-MX/Suppliers.php /app/app/Language/es-MX/
+COPY app/Language/es-MX/Cashups.php app/Language/es-MX/Common.php app/Language/es-MX/Giftcards.php app/Language/es-MX/Items.php app/Language/es-MX/Login.php app/Language/es-MX/Module.php app/Language/es-MX/Reports.php app/Language/es-MX/Sales.php app/Language/es-MX/Suppliers.php /app/app/Language/es-MX/
 COPY app/Language/en/Items.php /app/app/Language/en/Items.php
 COPY app/Language/es-ES/Items.php /app/app/Language/es-ES/Items.php
 COPY app/Controllers/Items.php app/Controllers/Item_kits.php app/Controllers/Receivings.php /app/app/Controllers/
@@ -44,3 +44,7 @@ RUN grep -q 'css/monsterfries.css' /app/app/Views/partial/header.php \
         /app/app/Views/sales/register.php /app/app/Controllers/Sales.php /app/app/Libraries/Sale_lib.php /app/public/css/monsterfries.css /app/public/images/monsterfries \
     && chmod -R go-w,o=,g+rX /app/app/Database/Seeds/MonsterFriesSeeder.php /app/app/Plugins/MenuGridPlugin /app/app/Plugins/TableServicePlugin \
         /app/app/Views/sales/register.php /app/app/Controllers/Sales.php /app/app/Libraries/Sale_lib.php /app/public/css/monsterfries.css /app/public/images/monsterfries
+
+# The login greets with the company name, as the repository's source view does.
+RUN sed -i "s/<?= lang('Login.welcome', \['OSPOS'\]) ?>/<?= lang('Login.welcome', [esc(\$config['company'])]) ?>/; s/json_encode(lang('Login.welcome', \['OSPOS'\]))/json_encode(lang('Login.welcome', [\$config['company']]), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)/" /app/app/Views/login.php \
+    && ! grep -q "\['OSPOS'\]" /app/app/Views/login.php

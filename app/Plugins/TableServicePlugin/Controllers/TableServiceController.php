@@ -442,6 +442,7 @@ class TableServiceController extends Secure_Controller
         $tipItemId = (int) (is_array($tipItem) ? $tipItem['item_id'] : $tipItem->item_id);
 
         $subtotal = 0.0;
+        $tipBase = TableServicePlugin::tipBase($this->saleLib->get_cart(), $tipItemId);
         foreach ($this->saleLib->get_cart() as $line => $item) {
             if ((int) $item['item_id'] === $tipItemId) {
                 $this->saleLib->delete_item($line);
@@ -452,7 +453,7 @@ class TableServiceController extends Secure_Controller
 
         $mode = (string) $this->request->getPost('mode');
         $amount = match ($mode) {
-            'percent' => TableServicePlugin::suggestedTip($subtotal, $tip['percent']),
+            'percent' => TableServicePlugin::suggestedTip($tipBase, $tip['percent']),
             'amount'  => min($subtotal, (float) preg_replace('/\D/', '', (string) $this->request->getPost('amount'))),
             default   => 0.0,
         };

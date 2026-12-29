@@ -97,6 +97,18 @@ class TableServicePluginTest extends PluginTestCase
         $this->assertSame(0.0, TableServicePlugin::suggestedTip(0, 10));
     }
 
+    public function testTipBase_AcceptsDiscountedTotalsWithoutTheTip(): void
+    {
+        $base = TableServicePlugin::tipBase([
+            1 => ['item_id' => 7, 'discounted_total' => '32900'],
+            2 => ['item_id' => 30, 'discounted_total' => '0'],
+            3 => ['item_id' => 99, 'discounted_total' => '4300'],
+        ], 99);
+
+        $this->assertSame(32900.0, $base);
+        $this->assertSame(3300.0, TableServicePlugin::suggestedTip($base, 10));
+    }
+
     public function testFormatQuantity_AcceptsWholeAndFractionalQuantities(): void
     {
         $this->assertSame('2', TableServicePlugin::formatQuantity(2.0));
