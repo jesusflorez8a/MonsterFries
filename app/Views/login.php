@@ -61,7 +61,7 @@ $request = Services::request();
                     <?php elseif (!$isLatest): ?>
                         <?= lang('Login.migration_required') ?>
                     <?php else: ?>
-                        <?= lang('Login.welcome', ['OSPOS']) ?>
+                        <?= lang('Login.welcome', [esc($config['company'])]) ?>
                     <?php endif; ?>
                 </h3>
 
@@ -187,7 +187,7 @@ $request = Services::request();
             migrateUrl: '<?= site_url('migrate') ?>',
             loginUrl: '<?= site_url('login') ?>',
             i18n: {
-                welcome: <?= json_encode(lang('Login.welcome', ['OSPOS'])) ?>,
+                welcome: <?= json_encode(lang('Login.welcome', [$config['company']]), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
                 initialize: <?= json_encode(lang('Login.initialize')) ?>,
                 initializationRequired: <?= json_encode(lang('Login.initialization_required')) ?>,
                 initializationMessage: <?= json_encode(lang('Login.initialization_message')) ?>,

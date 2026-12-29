@@ -281,6 +281,21 @@ class TableServicePlugin extends BasePlugin
     }
 
     /**
+     * What the guest pays for the order itself: its lines after discounts, without the tip line.
+     */
+    public static function tipBase(array $cart, int $tipItemId): float
+    {
+        $base = 0.0;
+        foreach ($cart as $item) {
+            if ((int) $item['item_id'] !== $tipItemId) {
+                $base += (float) $item['discounted_total'];
+            }
+        }
+
+        return $base;
+    }
+
+    /**
      * A suggested tip: $percent of $subtotal, rounded to the nearest hundred pesos.
      */
     public static function suggestedTip(float $subtotal, float $percent): float

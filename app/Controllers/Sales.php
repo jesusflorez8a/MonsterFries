@@ -701,6 +701,16 @@ class Sales extends Secure_Controller
                 return $this->reload($data);
             }
 
+            // A discount lowers the price just the same, so it needs the same grant; an unchanged one may be posted back
+            $currentLine = $this->sale_lib->get_cart()[$line] ?? null;
+            if ($currentLine !== null && !$this->employee->has_grant('sales_change_price', $employeeId)) {
+                $discountChanged = round((float) $discount, 2) !== round((float) $currentLine['discount'], 2);
+                if ($discountChanged || $effectiveDiscountType !== (int) $currentLine['discount_type']) {
+                    $data['error'] = lang('Sales.not_authorized');
+                    return $this->reload($data);
+                }
+            }
+
             $item_location = $this->request->getPost('location', FILTER_SANITIZE_NUMBER_INT);
             $discounted_total = $this->request->getPost('discounted_total') != ''
                 ? parse_decimals($this->request->getPost('discounted_total') ?? '')

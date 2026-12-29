@@ -392,9 +392,57 @@ final class SalesControllerTest extends CIUnitTestCase
         $this->assertEquals('0.01', $cart[1]['price']);
     }
 
-    public function testPostEditItem_AcceptsFixedDiscountAboveHundredWithoutDiscountType(): void
+    public function testPostEditItem_RejectsDiscountWithoutChangePriceGrant(): void
     {
         $cashierId = $this->createCashierWithoutChangePriceGrant();
+        $itemId = $this->createTestItem(HAS_NO_STOCK);
+
+        foreach ([['discount' => '100'], ['discount' => '0', 'discount_type' => (string) FIXED]] as $posted) {
+            $this->loginAs($cashierId);
+            $this->seedCartLine(1, '5.00', $itemId);
+
+            $response = $this->post('/sales/editItem/1', $posted + [
+                'description'  => 'Test Item',
+                'serialnumber' => '',
+                'price'        => '5.00',
+                'quantity'     => '1',
+                'location'     => '1',
+            ]);
+
+            $response->assertStatus(200);
+            $response->assertSee(lang('Sales.not_authorized'));
+
+            $cart = Services::session()->get('sales_cart');
+            $this->assertSame('0', $cart[1]['discount']);
+            $this->assertSame(PERCENT, $cart[1]['discount_type']);
+        }
+    }
+
+    public function testPostEditItem_AcceptsDiscountWithChangePriceGrant(): void
+    {
+        $cashierId = $this->createCashierWithChangePriceGrant();
+        $this->loginAs($cashierId);
+        $itemId = $this->createTestItem(HAS_NO_STOCK);
+        $this->seedCartLine(1, '5.00', $itemId);
+
+        $response = $this->post('/sales/editItem/1', [
+            'description'  => 'Test Item',
+            'serialnumber' => '',
+            'price'        => '5.00',
+            'quantity'     => '1',
+            'discount'     => '10',
+            'location'     => '1',
+        ]);
+
+        $response->assertStatus(200);
+
+        $cart = Services::session()->get('sales_cart');
+        $this->assertEquals('10', $cart[1]['discount']);
+    }
+
+    public function testPostEditItem_AcceptsFixedDiscountAboveHundredWithoutDiscountType(): void
+    {
+        $cashierId = $this->createCashierWithChangePriceGrant();
         $this->loginAs($cashierId);
         $itemId = $this->createTestItem(HAS_NO_STOCK);
         $this->seedCartLine(1, '200.00', $itemId, FIXED);

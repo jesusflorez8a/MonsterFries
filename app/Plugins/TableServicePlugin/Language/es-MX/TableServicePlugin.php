@@ -16,7 +16,7 @@ return [
     'done_today'           => 'Salieron hoy',
     'edit_hint'            => 'Arrastra las mesas para ubicarlas, toca una para cambiarle el nombre o eliminarla, y luego guarda el mapa.',
     'edit_map'             => 'Editar mapa',
-    'finish_current_order' => 'Primero suspende o cancela el pedido actual.',
+    'finish_current_order' => 'Primero envía o cancela el pedido actual.',
     'first_name'           => 'Nombre',
     'free'                 => 'Libre',
     'kitchen'              => 'Cocina',

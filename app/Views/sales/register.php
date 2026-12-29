@@ -42,6 +42,11 @@
 
 use App\Models\Employee;
 
+// Overpaid: show the change to hand back instead of a negative amount due. Returns have negative payments, so they keep it.
+$isChangeDue = (float) $payments_total > 0 && (float) $amount_due < 0;
+$amountDueShown = to_currency($isChangeDue ? (string) abs((float) $amount_due) : $amount_due);
+$cashAmountDueShown = to_currency($isChangeDue ? (string) abs((float) $cash_amount_due) : $cash_amount_due);
+
 ?>
 
 <?= view('partial/header') ?>
@@ -192,7 +197,7 @@ helper('url');
                                 <td style="text-align: center;">
                                     <?= esc($item['name']) . ' ' . esc(implode(' ', [$item['attribute_values'], $item['attribute_dtvalues']])) ?>
                                     <br>
-                                    <?php if ($item['stock_type'] == '0'): echo '[' . to_quantity_decimals($item['in_stock']) . ' in ' . esc($item['stock_name']) . ']';
+                                    <?php if ($item['stock_type'] == '0'): echo '[' . to_quantity_decimals($item['in_stock']) . ' · ' . esc($item['stock_name']) . ']';
                                     endif; ?>
                                 </td>
                             <?php } ?>
@@ -220,12 +225,17 @@ helper('url');
                             </td>
 
                             <td>
+                                <?php if (!$change_price) { ?>
+                                    <?= (int) $item['discount_type'] === FIXED ? to_currency($item['discount']) : to_decimals($item['discount']) . '%' ?>
+                                    <?= form_hidden('discount', (int) $item['discount_type'] === FIXED ? to_currency_no_money($item['discount']) : to_decimals($item['discount'])) ?>
+                                <?php } else { ?>
                                 <div class="input-group">
                                     <?= form_input(['name' => 'discount', 'class' => 'form-control input-sm', 'value' => $item['discount_type'] ? to_currency_no_money($item['discount']) : to_decimals($item['discount']), 'tabindex' => ++$tabindex, 'onClick' => 'this.select();']) ?>
                                     <span class="input-group-btn">
                                         <?= form_checkbox(['id' => 'discount_toggle', 'name' => 'discount_toggle', 'value' => 1, 'data-toggle' => "toggle", 'data-size' => 'small', 'data-onstyle' => 'success', 'data-on' => '<b>' . $config['currency_symbol'] . '</b>', 'data-off' => '<b>%</b>', 'data-line' => $line, 'checked' => $item['discount_type'] == 1]) ?>
                                     </span>
                                 </div>
+                                <?php } ?>
                             </td>
 
                             <td>
@@ -404,8 +414,8 @@ helper('url');
                     <th style="width: 45%; text-align: right;"><?= to_currency($payments_total) ?></th>
                 </tr>
                 <tr>
-                    <th style="width: 55%; font-size: 120%"><?= lang(ucfirst($controller_name) . '.amount_due') ?></th>
-                    <th style="width: 45%; font-size: 120%; text-align: right;"><span id="sale_amount_due"><?= to_currency($amount_due) ?></span></th>
+                    <th style="width: 55%; font-size: 120%"><?= lang(ucfirst($controller_name) . ($isChangeDue ? '.change_due' : '.amount_due')) ?></th>
+                    <th style="width: 45%; font-size: 120%; text-align: right;"><span id="sale_amount_due"><?= $amountDueShown ?></span></th>
                 </tr>
             </table>
 
@@ -890,7 +900,7 @@ helper('url');
 
         if (isGiftCard) {
             $("#sale_total").html("<?= to_currency($total) ?>");
-            $("#sale_amount_due").html("<?= to_currency($amount_due) ?>");
+            $("#sale_amount_due").html("<?= $amountDueShown ?>");
             $("#amount_tendered_label").html("<?= lang(ucfirst($controller_name) . '.giftcard_number') ?>");
             $("#amount_tendered:enabled").val('').focus();
             $(".giftcard-input").attr('disabled', false);
@@ -899,7 +909,7 @@ helper('url');
             $(".reference-code-input").hide();
         } else if (isCash && cash_mode == '1') {
             $("#sale_total").html("<?= to_currency($non_cash_total) ?>");
-            $("#sale_amount_due").html("<?= to_currency($cash_amount_due) ?>");
+            $("#sale_amount_due").html("<?= $cashAmountDueShown ?>");
             $("#amount_tendered_label").html("<?= lang(ucfirst($controller_name) . '.amount_tendered') ?>");
             $("#amount_tendered:enabled").val("<?= to_currency_no_money($cash_amount_due) ?>");
             $(".giftcard-input").attr('disabled', true);
@@ -907,7 +917,7 @@ helper('url');
             $(".reference-code-input").hide();
         } else {
             $("#sale_total").html("<?= to_currency($non_cash_total) ?>");
-            $("#sale_amount_due").html("<?= to_currency($amount_due) ?>");
+            $("#sale_amount_due").html("<?= $amountDueShown ?>");
             $("#amount_tendered_label").html("<?= lang(ucfirst($controller_name) . '.amount_tendered') ?>");
             $("#amount_tendered:enabled").val("<?= to_currency_no_money($amount_due) ?>");
             $(".giftcard-input").attr('disabled', true);
