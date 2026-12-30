@@ -30,7 +30,8 @@ x-ospos: &ospos
         - mysql
     networks:
         - app_net
-    command: ["sh", "-c", "exec apache2-foreground"]
+    # Every five minutes the plugins get to retry what could not be sent without internet.
+    command: ["sh", "-c", "(while sleep 300; do runuser -u www-data -- php /app/spark plugins:tasks > /dev/null 2>&1; done) & exec apache2-foreground"]
 
 x-ospos-env: &ospos-env
     OSPOS_ENV_DIR: /run/ospos-config

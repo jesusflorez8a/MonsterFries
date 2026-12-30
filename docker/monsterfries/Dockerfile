@@ -11,6 +11,7 @@ COPY app/Database/Seeds/MonsterFriesSeeder.php /app/app/Database/Seeds/MonsterFr
 COPY app/Plugins/MenuGridPlugin /app/app/Plugins/MenuGridPlugin
 COPY app/Plugins/TableServicePlugin /app/app/Plugins/TableServicePlugin
 COPY app/Plugins/CashCountPlugin /app/app/Plugins/CashCountPlugin
+COPY app/Commands/PluginTasks.php /app/app/Commands/PluginTasks.php
 COPY app/Controllers/Cashups.php /app/app/Controllers/Cashups.php
 COPY app/Views/cashups/form.php /app/app/Views/cashups/form.php
 COPY app/Database/Seeds/MonsterFriesNightSeeder.php /app/app/Database/Seeds/MonsterFriesNightSeeder.php
@@ -24,7 +25,8 @@ COPY app/Controllers/Items.php app/Controllers/Item_kits.php app/Controllers/Rec
 COPY app/Models/Item.php app/Models/Sale.php /app/app/Models/
 COPY app/Views/item_kits/form.php /app/app/Views/item_kits/form.php
 COPY app/Views/receivings/receiving.php /app/app/Views/receivings/receiving.php
-COPY public/css/monsterfries.css /app/public/css/monsterfries.css
+COPY public/css/monsterfries.css public/css/monsterfries-fonts.css /app/public/css/
+COPY public/fonts/lato /app/public/fonts/lato
 COPY public/images/monsterfries /app/public/images/monsterfries
 
 # On Docker Desktop for Windows a browser connection sometimes reaches Apache without its request,
@@ -44,6 +46,11 @@ RUN grep -q 'css/monsterfries.css' /app/app/Views/partial/header.php \
         /app/app/Views/sales/register.php /app/app/Controllers/Sales.php /app/app/Libraries/Sale_lib.php /app/public/css/monsterfries.css /app/public/images/monsterfries \
     && chmod -R go-w,o=,g+rX /app/app/Database/Seeds/MonsterFriesSeeder.php /app/app/Plugins/MenuGridPlugin /app/app/Plugins/TableServicePlugin \
         /app/app/Views/sales/register.php /app/app/Controllers/Sales.php /app/app/Libraries/Sale_lib.php /app/public/css/monsterfries.css /app/public/images/monsterfries
+
+# The theme asks Google for its font, which leaves pages waiting when there is no internet
+# connection; monsterfries.css brings the same font from this server.
+RUN sed -i -E 's#@import url\("?https://fonts\.googleapis\.com[^)]*\);?##g' /app/public/resources/bootswatch/flatly/*.css /app/public/resources/bootswatch5/flatly/*.css \
+    && ! grep -l 'fonts.googleapis.com' /app/public/resources/bootswatch/flatly/*.css /app/public/resources/bootswatch5/flatly/*.css
 
 # The login greets with the company name, as the repository's source view does.
 RUN sed -i "s/<?= lang('Login.welcome', \['OSPOS'\]) ?>/<?= lang('Login.welcome', [esc(\$config['company'])]) ?>/; s/json_encode(lang('Login.welcome', \['OSPOS'\]))/json_encode(lang('Login.welcome', [\$config['company']]), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT)/" /app/app/Views/login.php \
