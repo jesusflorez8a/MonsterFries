@@ -3,6 +3,7 @@
  * @var string       $summary
  * @var int          $cashupId
  * @var list<string> $recipients
+ * @var bool         $isPending
  */
 ?>
 <div class="cash-count" id="cash_count">
@@ -12,7 +13,7 @@
             <span class="text-muted"><?= esc(lang('CashCountPlugin.no_recipients')) ?></span>
         <?php else: ?>
             <button type="button" class="btn btn-default btn-sm" id="cash_count_send"><?= esc(lang('CashCountPlugin.send', ['recipients' => implode(', ', $recipients)])) ?></button>
-            <span id="cash_count_status"></span>
+            <span id="cash_count_status"><?= $isPending ? esc(lang('CashCountPlugin.pending')) : '' ?></span>
         <?php endif; ?>
     </p>
 </div>

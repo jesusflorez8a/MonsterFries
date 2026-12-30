@@ -3,6 +3,7 @@
 namespace App\Plugins\CashCountPlugin\Tests;
 
 use App\Plugins\CashCountPlugin\CashCountPlugin;
+use App\Plugins\CashCountPlugin\Models\CashCountEmail;
 use Tests\Support\PluginTestCase;
 
 class CashCountPluginTest extends PluginTestCase
@@ -100,5 +101,13 @@ class CashCountPluginTest extends PluginTestCase
         );
 
         $this->assertSame(-2000.0, $count['shortfall']);
+    }
+
+    public function testRetryDelay_AcceptsLongerWaitsUpToHalfAnHour(): void
+    {
+        $this->assertSame(5, CashCountEmail::retryDelay(0));
+        $this->assertSame(5, CashCountEmail::retryDelay(1));
+        $this->assertSame(15, CashCountEmail::retryDelay(3));
+        $this->assertSame(30, CashCountEmail::retryDelay(500));
     }
 }

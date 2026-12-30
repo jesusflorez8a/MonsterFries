@@ -24,6 +24,7 @@ return [
     'not_closed'             => 'Esta caja todavía no está cerrada.',
     'open_amount'            => 'Valor inicial caja:',
     'other_cash_in'          => 'Otros ingresos en efectivo:',
+    'pending'                => 'El correo está pendiente. Se enviará solo cuando vuelva la conexión.',
     'period'                 => 'Del {open} al {close}',
     'recipients'             => 'Enviar a',
     'recipients_help'        => 'Separa varios correos con comas. El arqueo se envía cada vez que se cierra una caja.',

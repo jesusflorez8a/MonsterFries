@@ -26,10 +26,12 @@ class CashCountController extends Secure_Controller
         }
 
         $sent = $plugin->sendFor($cashupId);
+        $message = match (true) {
+            $sent                         => 'CashCountPlugin.sent',
+            $plugin->isPending($cashupId) => 'CashCountPlugin.pending',
+            default                       => 'CashCountPlugin.send_failed',
+        };
 
-        return $this->response->setJSON([
-            'success' => $sent,
-            'message' => lang($sent ? 'CashCountPlugin.sent' : 'CashCountPlugin.send_failed'),
-        ]);
+        return $this->response->setJSON(['success' => $sent, 'message' => lang($message)]);
     }
 }

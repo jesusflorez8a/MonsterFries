@@ -147,6 +147,7 @@ OSPOS fires these events that plugins can listen to:
 | `cashup_saved`        | `int $cashupId, array $pluginData = []`                          | Cash-up opened, closed or edited from the cash-ups list; a closed cash-up has a close amount set |
 | `return_completed`    | `int $returnSaleId, int $originalSaleId, array $pluginData = []`  | Return finalized — fired instead of `sale_completed` when mode is return. `$originalSaleId` is the sale being returned against; `0` if the return was not initiated via `return_entire_sale()` |
 | `receiving_completed` | `int $receivingId, string $mode, array $pluginData = []`          | Receiving finalized and items added to inventory        |
+| `plugin_tasks`        | *(none)*                                                          | `php spark plugins:tasks` runs, outside any web request (no session or logged-in user). Use it for retries and other background work; it only fires where that command is scheduled |
 
 > **Note:** `customer_saved` and `item_saved` always receive an array of IDs.
 

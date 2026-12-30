@@ -1,4 +1,5 @@
 /* Monster Fries theme: layered on top of the Bootswatch "flatly" theme and ospos.css. */
+@import url("monsterfries-fonts.css");
 
 :root {
     --mf-green-900: #0f2e1b;

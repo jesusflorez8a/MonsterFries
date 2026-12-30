@@ -24,6 +24,7 @@ return [
     'not_closed'             => 'This cash-up is not closed yet.',
     'open_amount'            => 'Opening cash:',
     'other_cash_in'          => 'Other cash in:',
+    'pending'                => 'The email is pending. It will be sent on its own when the connection is back.',
     'period'                 => 'From {open} to {close}',
     'recipients'             => 'Email to',
     'recipients_help'        => 'Separate several addresses with commas. The count is sent each time a cash-up is closed.',

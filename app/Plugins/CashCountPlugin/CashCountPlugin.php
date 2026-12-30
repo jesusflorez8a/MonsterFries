@@ -5,8 +5,11 @@ namespace App\Plugins\CashCountPlugin;
 use App\Libraries\Email_lib;
 use App\Libraries\Plugins\BasePlugin;
 use App\Models\Cashup;
+use App\Models\PluginMigrationModel;
 use App\Plugins\CashCountPlugin\Models\CashCountData;
+use App\Plugins\CashCountPlugin\Models\CashCountEmail;
 use CodeIgniter\Events\Events;
+use Config\Database;
 use Config\OSPOS;
 use Throwable;
 
@@ -46,6 +49,7 @@ class CashCountPlugin extends BasePlugin
     {
         Events::on('cashup_saved', $this->onCashupSaved(...));
         Events::on('view:cashups_form', $this->renderSummary(...));
+        Events::on('plugin_tasks', $this->sendPending(...));
     }
 
     public function install(): bool
@@ -55,6 +59,14 @@ class CashCountPlugin extends BasePlugin
             && $this->setSetting('delivery_category', '');
     }
 
+    public function uninstall(): bool
+    {
+        Database::forge()->dropTable('cash_count_emails', true);
+        (new PluginMigrationModel())->setVersion($this->getPluginId(), 0);
+
+        return true;
+    }
+
     public function getConfigView(): ?string
     {
         return __DIR__ . '/Views/config';
@@ -62,12 +74,7 @@ class CashCountPlugin extends BasePlugin
 
     public function onCashupSaved(int $cashupId, array $pluginData = []): void
     {
-        $count = $this->countFor($cashupId);
-        if ($count === null) {
-            return;
-        }
-
-        $this->send($count);
+        $this->sendFor($cashupId);
     }
 
     public function renderSummary(array $data = []): void
@@ -88,17 +95,64 @@ class CashCountPlugin extends BasePlugin
             'summary'    => $this->renderView('summary', ['count' => $count]),
             'cashupId'   => $count['cashupId'],
             'recipients' => $this->recipients(),
+            'isPending'  => $this->isPending($count['cashupId']),
         ]);
     }
 
     /**
-     * Emails the count of a closed cash-up to the configured recipients.
+     * Emails the count of a closed cash-up to the configured recipients. If it cannot be sent
+     * now, as when there is no connection, it stays pending for sendPending().
      */
     public function sendFor(int $cashupId): bool
     {
         $count = $this->countFor($cashupId);
+        if ($count === null || $this->recipients() === []) {
+            return false;
+        }
 
-        return $count !== null && $this->send($count);
+        try {
+            model(CashCountEmail::class)->enqueue($cashupId);
+        } catch (Throwable $e) {
+            log_message('error', "Could not queue cash count {$cashupId}: " . $e->getMessage());
+        }
+
+        return $this->sendAndForget($count);
+    }
+
+    public function isPending(int $cashupId): bool
+    {
+        try {
+            return $this->recipients() !== [] && model(CashCountEmail::class)->isPending($cashupId);
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * Retries the emails that could not be sent. It stops at the first failure, since the rest
+     * would most likely fail the same way; the failed one goes to the back of the queue.
+     */
+    public function sendPending(): void
+    {
+        $queue = model(CashCountEmail::class);
+        $queue->dropExpired();
+        if ($this->recipients() === []) {
+            return;
+        }
+
+        foreach ($queue->due() as $email) {
+            $count = $this->countFor($email['cashup_id']);
+            if ($count === null) {
+                $queue->delete($email['cashup_id']);
+
+                continue;
+            }
+
+            $queue->postpone($email['cashup_id'], $email['attempts'] + 1);
+            if (!$this->sendAndForget($count)) {
+                return;
+            }
+        }
     }
 
     /**
@@ -267,6 +321,21 @@ class CashCountPlugin extends BasePlugin
         $recipients = preg_split('/[\s,;]+/', (string) $this->getSetting('recipients', ''), -1, PREG_SPLIT_NO_EMPTY) ?: [];
 
         return array_values(array_filter($recipients, static fn (string $email): bool => filter_var($email, FILTER_VALIDATE_EMAIL) !== false));
+    }
+
+    private function sendAndForget(array $count): bool
+    {
+        if (!$this->send($count)) {
+            return false;
+        }
+
+        try {
+            model(CashCountEmail::class)->delete($count['cashupId']);
+        } catch (Throwable $e) {
+            log_message('error', "Could not clear cash count {$count['cashupId']} from the queue: " . $e->getMessage());
+        }
+
+        return true;
     }
 
     private function send(array $count): bool

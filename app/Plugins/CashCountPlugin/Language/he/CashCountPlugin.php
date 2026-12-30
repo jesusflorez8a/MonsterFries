@@ -24,6 +24,7 @@ return [
     'not_closed'             => '',
     'open_amount'            => '',
     'other_cash_in'          => '',
+    'pending'                => '',
     'period'                 => '',
     'recipients'             => '',
     'recipients_help'        => '',
